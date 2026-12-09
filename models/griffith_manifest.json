@@ -1,0 +1,53 @@
+{
+  "model_name": "GRIFFITH",
+  "version": "1.0.0",
+  "training_origin": "100% independent synthetic C++20 maritime SE(2) physics + DO-EKF simulator (tools/training/n3_data_gen.cpp)",
+  "zero_proprietary_data": true,
+  "bundle": "nereus_griffith.nrtw",
+  "bundle_sha256": "8857983ff9edd643420e06672d5c0c96ea60422760a958bba1c8643ca3cacec8",
+  "runtime_config": "griffith_runtime_config.json",
+  "config_sha256": "aec467f5dc3b4bc1aa8c423dbaaf16f093912d537dae2bb05653a611b12a16d8",
+  "param_count": 161452,
+  "splits": {
+    "train_windows": 18700,
+    "val_windows": 2992,
+    "cal_windows": 2992,
+    "test_windows": 3740,
+    "ood_test_windows": 2244
+  },
+  "ood_gate_cal": {
+    "k_nn": 5,
+    "min_gate": 0.0,
+    "d0": 3.01874,
+    "temp": 0.35,
+    "abstain_d": 4.37717,
+    "mean": [
+      5.414600372314453,
+      0.0012044132454320788,
+      -0.00012116767175029963,
+      5.416618347167969,
+      0.000259423948591575,
+      0.0516180656850338,
+      17.12395477294922,
+      0.0017507963348180056,
+      0.9913507103919983,
+      0.0,
+      0.0003785075095947832,
+      0.7503277659416199
+    ],
+    "std": [
+      1.1483192443847656,
+      0.1501002311706543,
+      0.014849289320409298,
+      1.1485586166381836,
+      0.027612509205937386,
+      0.0713660940527916,
+      3.162999153137207,
+      0.13061462342739105,
+      0.014177733100950718,
+      0.0010000000474974513,
+      0.0010000000474974513,
+      0.5907756686210632
+    ]
+  }
+}

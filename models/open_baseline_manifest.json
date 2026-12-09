@@ -1,0 +1,9 @@
+{
+  "bundle": "nereus_open_baseline.nrtw",
+  "sha256": "9ddb40ba0cd61503d3a8929d053d09d3f41a27989fb0bd53afb24da446c8ee13",
+  "tensor_count": 70,
+  "runtime_config": "open_runtime_config.json",
+  "runtime_config_sha256": "01c96daef25a240e9fbbfed45fe9a709b7167badd050891f56a73ed9762f582a",
+  "provenance": "Open passive baseline weights and synthetic first-principles vessel configuration (no restricted thesis weights)",
+  "license": "Project open-source candidate"
+}

@@ -1,0 +1,75 @@
+{
+  "browser": "chrome.exe",
+  "results": [
+    {
+      "fps": 238.4421777718904,
+      "p95_ms": 4.299999999999272,
+      "p99_ms": 4.300000000001091,
+      "dropped_frames": 3,
+      "rejected_ooo": 0,
+      "buffer_len": 4,
+      "targets_rendered": 6,
+      "simulated_vessels": 6,
+      "js_heap_mb": 7.56,
+      "label": "live_6",
+      "backend_targets": 6,
+      "ui_stress_overlay": 0
+    },
+    {
+      "fps": 231.9886583322589,
+      "p95_ms": 4.300000000001091,
+      "p99_ms": 8.30000000000291,
+      "dropped_frames": 3,
+      "rejected_ooo": 0,
+      "buffer_len": 4,
+      "targets_rendered": 48,
+      "simulated_vessels": 48,
+      "js_heap_mb": 2.28,
+      "label": "live_48",
+      "backend_targets": 48,
+      "ui_stress_overlay": 0
+    },
+    {
+      "fps": 230.76923076923077,
+      "p95_ms": 4.30000000000291,
+      "p99_ms": 8.400000000001455,
+      "dropped_frames": 3,
+      "rejected_ooo": 0,
+      "buffer_len": 4,
+      "targets_rendered": 128,
+      "simulated_vessels": 128,
+      "js_heap_mb": 4.04,
+      "label": "live_128",
+      "backend_targets": 128,
+      "ui_stress_overlay": 0
+    },
+    {
+      "fps": 230.76923076923077,
+      "p95_ms": 4.399999999997817,
+      "p99_ms": 8.400000000001455,
+      "dropped_frames": 3,
+      "rejected_ooo": 0,
+      "buffer_len": 4,
+      "targets_rendered": 128,
+      "simulated_vessels": 128,
+      "js_heap_mb": 15.87,
+      "label": "stress_250",
+      "backend_targets": 128,
+      "ui_stress_overlay": 250
+    },
+    {
+      "fps": 225.90361445783154,
+      "p95_ms": 4.399999999997817,
+      "p99_ms": 12.5,
+      "dropped_frames": 3,
+      "rejected_ooo": 0,
+      "buffer_len": 4,
+      "targets_rendered": 128,
+      "simulated_vessels": 128,
+      "js_heap_mb": 22.08,
+      "label": "stress_500",
+      "backend_targets": 128,
+      "ui_stress_overlay": 500
+    }
+  ]
+}

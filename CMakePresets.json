@@ -1,0 +1,59 @@
+{
+  "version": 4,
+  "configurePresets": [
+    {
+      "name": "windows-mingw-release",
+      "displayName": "Windows x86_64 (MinGW GCC + Ninja, Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/windows-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Linux x86_64 (GCC/Clang + Ninja, Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/linux-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    },
+    {
+      "name": "qnx8-x86_64-release",
+      "displayName": "QNX SDP 8.0 x86_64 (qcc/q++ + Ninja, Release)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/qnx8-x86_64-release",
+      "toolchainFile": "${sourceDir}/cmake/qnx8-x86_64-toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "windows-mingw-release",
+      "configurePreset": "windows-mingw-release"
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release"
+    },
+    {
+      "name": "qnx8-x86_64-release",
+      "configurePreset": "qnx8-x86_64-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-mingw-release",
+      "configurePreset": "windows-mingw-release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "linux-release",
+      "configurePreset": "linux-release",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

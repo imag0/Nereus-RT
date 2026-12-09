@@ -1,0 +1,84 @@
+# QNX 8.0 x86_64 QEMU Bootable IFS Image Recipe for NEREUS RT
+# Build with: mkifs -v -r $QNX_TARGET/x86_64 deployment/qnx/nereus_rt.build artifacts/nereus_rt_x86_64.ifs
+# Requires QNX SDP 8.0 environment sourced (qnxsdp-env).
+
+[virtual=x86_64,bios +compress] boot = {
+    startup-x86
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib:/lib/dll
+    [+keeplinked] procnto-smp-instr -v
+}
+
+[+script] startup-script = {
+    display_msg "=== NEREUS RT — QNX 8.0 Real-Time Maritime Engine Booting ==="
+    procmgr_symlink ../../proc/boot/libc.so.6 /usr/lib/ldqnx-64.so.3
+
+    slogger2 -U 0:0 &
+    waitfor /dev/slog2 5
+
+    pci-server --config=/etc/system/config/pci/pci_server-x86_64.cfg &
+    waitfor /dev/pci 5
+
+    devc-ser8250 -e -b115200 &
+    waitfor /dev/ser1 5
+
+    pipe &
+    mqueue &
+    io-sock -d em &
+    waitfor /dev/socket 5
+
+    # Configure QEMU user-mode networking interface (10.0.2.15/24 gw 10.0.2.2)
+    ifconfig wm0 10.0.2.15/24 up 2>/dev/null || ifconfig em0 10.0.2.15/24 up 2>/dev/null || true
+    route add default 10.0.2.2 2>/dev/null || true
+
+    display_msg "Starting NEREUS RT multi-process safety-supervised runtime..."
+    /proc/boot/nereus_supervisor --asset-root /etc/nereus_rt --viz-dir /etc/nereus_rt/visualization --scenario port_approach --http-port 8090 &
+
+    reopen /dev/ser1
+    [+session] sh &
+}
+
+[type=link] /bin/sh=/proc/boot/ksh
+[type=link] /tmp=/dev/shmem
+
+# Core QNX 8.0 Runtime Libraries & Utilities
+libc.so
+libm.so
+libc++.so
+libsocket.so
+libslog2.so
+pci-server
+devc-ser8250
+slogger2
+pipe
+mqueue
+io-sock
+devs-em.so
+ifconfig
+route
+ksh
+pidin
+slay
+use
+toybox
+tracelogger
+
+# NEREUS RT Binaries (built via cmake --preset qnx8-x86_64-release)
+[perms=0755] /proc/boot/nereus_supervisor=${NEREUS_BUILD_DIR}/nereus_supervisor
+[perms=0755] /proc/boot/nereus_telemetry=${NEREUS_BUILD_DIR}/nereus_telemetry
+[perms=0755] /proc/boot/nereus_estimator=${NEREUS_BUILD_DIR}/nereus_estimator
+[perms=0755] /proc/boot/nereus_neural=${NEREUS_BUILD_DIR}/nereus_neural
+[perms=0755] /proc/boot/nereus_predictor=${NEREUS_BUILD_DIR}/nereus_predictor
+[perms=0755] /proc/boot/nereus_collision=${NEREUS_BUILD_DIR}/nereus_collision
+[perms=0755] /proc/boot/nereus_rt_cli=${NEREUS_BUILD_DIR}/nereus_rt_cli
+[perms=0755] /proc/boot/nereus_rt_bench=${NEREUS_BUILD_DIR}/nereus_rt_bench
+
+# NEREUS RT GRIFFITH Public Neural Weights & Runtime Configuration
+/etc/nereus_rt/models/nereus_griffith.nrtw=${NEREUS_SRC_DIR}/models/nereus_griffith.nrtw
+/etc/nereus_rt/models/griffith_manifest.json=${NEREUS_SRC_DIR}/models/griffith_manifest.json
+/etc/nereus_rt/models/griffith_runtime_config.json=${NEREUS_SRC_DIR}/models/griffith_runtime_config.json
+/etc/nereus_rt/models/nereus_open_baseline.nrtw=${NEREUS_SRC_DIR}/models/nereus_open_baseline.nrtw
+/etc/nereus_rt/models/open_baseline_manifest.json=${NEREUS_SRC_DIR}/models/open_baseline_manifest.json
+/etc/nereus_rt/models/open_runtime_config.json=${NEREUS_SRC_DIR}/models/open_runtime_config.json
+/etc/nereus_rt/visualization/index.html=${NEREUS_SRC_DIR}/visualization/index.html
+/etc/nereus_rt/visualization/style.css=${NEREUS_SRC_DIR}/visualization/style.css
+/etc/nereus_rt/visualization/app.js=${NEREUS_SRC_DIR}/visualization/app.js

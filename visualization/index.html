@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEREUS RT — Maritime Trajectory Prediction &amp; Collision Assessment</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="mode-tactical">
+  <!-- Workspace Topbar (42 px) -->
+  <header class="topbar">
+    <div class="tb-left">
+      <div class="brand">
+        <span class="brand-name">NEREUS RT</span>
+        <span class="brand-sub" id="platformBadge">Host advisory prototype</span>
+      </div>
+
+      <div class="seg-tabs" role="tablist" aria-label="Workspace view">
+        <button id="tabTactical" class="seg-tab is-active" onclick="setUiMode('tactical')">Tactical</button>
+        <button id="tabEngineering" class="seg-tab" onclick="setUiMode('engineering')">Engineering</button>
+        <button id="tabDemo" class="seg-tab" onclick="setUiMode('demo')">Demonstration</button>
+      </div>
+    </div>
+
+    <div class="tb-center">
+      <label class="tb-field">
+        <span>Env</span>
+        <select id="selScenario" class="ctl-sel" onchange="changeScenario(this.value)">
+          <option value="port_approach">Port approach</option>
+          <option value="open_sea">Open sea</option>
+          <option value="coastal_waters">Coastal waters</option>
+          <option value="shipping_corridors">Shipping corridors</option>
+          <option value="fishing_grounds">Fishing grounds</option>
+          <option value="anchorage">Anchorage</option>
+          <option value="mixed_maritime">Mixed maritime</option>
+          <option value="restricted_waters">Restricted waters</option>
+          <option value="crossing_lanes">Crossing trial</option>
+          <option value="heavy_weather">Heavy weather</option>
+          <option value="restricted_vis">Restricted vis (R19)</option>
+          <option value="turning_circle">Turning circle trial</option>
+        </select>
+      </label>
+
+      <label class="tb-field">
+        <span>Nav mode</span>
+        <select id="selNavMode" class="ctl-sel" onchange="changeNavMode(this.value)">
+          <option value="route">Route following</option>
+          <option value="scripted">Scripted encounter</option>
+          <option value="experimental">Strategic avoidance</option>
+        </select>
+      </label>
+
+      <label class="tb-field">
+        <span>Traffic</span>
+        <select id="selTrafficBehavior" class="ctl-sel" onchange="changeTrafficBehavior(this.value)">
+          <option value="independent">Independent</option>
+          <option value="cooperative">Cooperative COLREG</option>
+          <option value="non_cooperative">Non-cooperative</option>
+          <option value="delayed">Delayed / blunder</option>
+          <option value="stress">Deterministic stress</option>
+        </select>
+      </label>
+
+      <label class="tb-field">
+        <span>World</span>
+        <select id="selTargets" class="ctl-sel sm" onchange="setTargetCount(this.value)">
+          <option value="6">6</option>
+          <option value="24">24</option>
+          <option value="48">48</option>
+          <option value="128">128</option>
+          <option value="256">256</option>
+          <option value="512">512</option>
+          <option value="1024">1024</option>
+          <option value="2048">2048</option>
+          <option value="5000">5000</option>
+          <option value="10000">10000</option>
+        </select>
+      </label>
+
+      <button id="btnVisToggle" class="ctl-btn sm" onclick="toggleRestrictedVis()">In sight</button>
+      <button id="btnUnits" class="ctl-btn sm" onclick="toggleUnits()">NM / kn</button>
+      <button id="btnNightMode" class="ctl-btn sm" onclick="toggleNightMode()" title="Low-luminance night bridge palette">Night</button>
+    </div>
+
+    <div class="tb-right">
+      <div class="status-cluster">
+        <span id="pillMode" class="status-tag ok">Nominal causal V4</span>
+        <span id="pillTier" class="status-tag mono">T4-V4</span>
+        <span id="pillOod" class="status-tag mono">Gate 1.00</span>
+        <span id="syncBadge" class="status-tag ok mono">Live SSE</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Docked Demonstration Strip (Calm editorial strip shown only in Demonstration view) -->
+  <section id="demoBar" class="demo-bar hidden">
+    <div class="demo-bar-top">
+      <div class="demo-bar-title">
+        <strong id="demoStageTitle">Stage 1/12: Nominal route operation</strong>
+        <span id="demoStageDesc">Initializing live multi-process verification sequence...</span>
+      </div>
+      <div class="demo-bar-actions">
+        <button class="ctl-btn sm" onclick="demoStep(-1)">Prev</button>
+        <button id="btnDemoPlay" class="ctl-btn sm is-accent" onclick="demoTogglePlay()">Play sequence</button>
+        <button class="ctl-btn sm" onclick="demoStep(1)">Next</button>
+        <button class="ctl-btn sm" onclick="demoRestart()">Restart</button>
+      </div>
+    </div>
+    <div class="demo-steps" id="demoProgressSteps"></div>
+    <div class="demo-summary mono" id="demoMetricsSummary"></div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Bridge Rail (Flush sections separated by hairline borders) -->
+    <aside class="rail rail-left" aria-label="Bridge controls and voyage state">
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Own ship &amp; steering intent</h2>
+          <span id="lblSimClock" class="sec-meta mono">t=0.0 s</span>
+        </div>
+        <div class="sec-body">
+          <div id="modeWarningBanner" class="notice-banner warn hidden">Fallback active</div>
+          <div class="kpi-row">
+            <div class="kpi-cell"><span>SOG / COG</span><strong id="kvSogCog" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>HDG / ROT</span><strong id="kvHdgRot" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>u / v surge·sway</span><strong id="kvUv" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>Helm / RPS</span><strong id="kvCtrl" class="mono">--</strong></div>
+          </div>
+          <div class="intent-strip">
+            <span class="intent-lbl">C4-TCN intent</span>
+            <span id="lblSteeringIntent" class="intent-val mono">Steady hold</span>
+          </div>
+          <div class="intent-strip">
+            <span class="intent-lbl">Avoidance</span>
+            <span id="lblAvoidanceBrief" class="intent-val">Advising route following</span>
+          </div>
+          <div class="strat-box" id="stratInspectorBox">
+            <div class="strat-hdr">
+              <span id="stratStatePill" class="s-badge ok">MONITOR</span>
+              <span id="hfProfileBadge" class="sec-meta mono">HELMFISH · NORMAL</span>
+              <span id="stratPlanMeta" class="mono sec-meta">P#0 | R0 S0</span>
+            </div>
+            <div class="strat-kpis mono">
+              <div><span>No-act CPA</span><b id="stratNoActCpa">--</b></div>
+              <div><span>CPA / Hull</span><b id="stratBestCpa">--</b></div>
+              <div><span>Depth / Beam</span><b id="stratWorstHypCpa">--</b></div>
+              <div><span>Corrs / Free</span><b id="stratSearchPerf">--</b></div>
+            </div>
+            <div id="stratReasonLine" class="strat-reason mono">NO_ACTION_SAFE</div>
+            <div id="stratDiagLine" class="strat-reason mono" style="opacity:0.86;">Normal route monitoring</div>
+            <div id="stratPvLine" class="strat-pv mono">PV: Hold planned route</div>
+            <div class="sched-row" style="margin-top:4px;">
+              <span class="lbl-sm">Profile</span>
+              <select id="selHelmfishProfile" class="ctl-sel sm" onchange="changeHelmfishProfile(this.value)">
+                <option value="auto" selected>Auto</option>
+                <option value="normal">Normal</option>
+                <option value="deep">Deep</option>
+                <option value="emergency">Emergency</option>
+                <option value="swarm">Swarm survival</option>
+              </select>
+              <span id="stratSegBadge" class="sec-meta mono">Seg 1/1</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Environment, speed &amp; swarm</h2>
+          <span id="lblWorldEnvBadge" class="sec-meta mono">port_approach</span>
+        </div>
+        <div class="sec-body">
+          <div class="speed-strip" role="group" aria-label="Simulation speed">
+            <button id="btnSpd0" class="ctl-btn sm" onclick="setSimSpeed(0)">Pause</button>
+            <button id="btnSpd1" class="ctl-btn sm is-ok" onclick="setSimSpeed(1)">1x</button>
+            <button id="btnSpd2" class="ctl-btn sm" onclick="setSimSpeed(2)">2x</button>
+            <button id="btnSpd5" class="ctl-btn sm" onclick="setSimSpeed(5)">5x</button>
+            <button id="btnSpd10" class="ctl-btn sm" onclick="setSimSpeed(10)">10x</button>
+          </div>
+          <div class="seed-row">
+            <span class="lbl-sm">Seed</span>
+            <input id="inpWorldSeed" class="ctl-inp mono" type="number" min="1" step="1" value="20261215" />
+            <button class="ctl-btn sm" onclick="applyWorldSeed()">Set</button>
+            <button class="ctl-btn sm" onclick="randomizeWorldSeed()" title="Generate new procedural seed">New</button>
+          </div>
+          <div class="sched-row" style="margin-top:5px;">
+            <button id="btnDirector" class="ctl-btn sm is-ok" onclick="toggleEncounterDirector()">Director: On</button>
+            <select id="selSwarm" class="ctl-sel sm" onchange="changeSwarmMode(this.value)" title="Adversarial swarm ratio">
+              <option value="0" selected>Swarm: Off</option>
+              <option value="25">Swarm: 25%</option>
+              <option value="50">Swarm: 50%</option>
+              <option value="75">Swarm: 75%</option>
+              <option value="100">Swarm: 100%</option>
+            </select>
+          </div>
+          <div class="replay-banner hidden" id="replayBanner">
+            <span id="lblReplayStatus" class="mono">REPLAY 1/1</span>
+            <button class="ctl-btn sm is-warn" onclick="exitEncounterReplay()">Live</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Sensor fusion</h2>
+          <span id="lblEstUnc" class="sec-meta mono">σ=-- m</span>
+        </div>
+        <div class="sec-body">
+          <div class="sensor-rows" id="sensorMatrix">
+            <div class="s-row"><span>GNSS position</span><span id="sGnss" class="s-badge ok">OK</span></div>
+            <div class="s-row"><span>Radar coastal fixes</span><span id="sRadar" class="s-badge ok">0 fixes</span></div>
+            <div class="s-row"><span>Gyro &amp; rate-of-turn</span><span id="sGyro" class="s-badge ok">OK</span></div>
+            <div class="s-row"><span>Doppler speed log</span><span id="sLog" class="s-badge ok">OK</span></div>
+          </div>
+          <div class="kv-line"><span>EKF diagnostics</span><span id="kvEkfDiag" class="mono">Rejected: 0 | Δv: 0.00 m/s</span></div>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Voyage plan</h2>
+          <span id="lblRouteStatus" class="sec-meta mono">Leg 1</span>
+        </div>
+        <div class="sec-body">
+          <div class="kv-line"><span>Next WP / Dest</span><strong id="rtWpDest" class="mono">--</strong></div>
+          <div class="kpi-row">
+            <div class="kpi-cell"><span>BRG / DTG</span><strong id="rtBrgDtg" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>XTE / Limit</span><strong id="rtXte" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>ATD / Rem</span><strong id="rtAtdRem" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>ETA Next / Dest</span><strong id="rtEta" class="mono">--</strong></div>
+          </div>
+          <div class="kv-line"><span>Speed / Turn R</span><span id="rtSpdRad" class="mono">--</span></div>
+          <div class="btn-grid-4">
+            <button id="btnAddWp" class="ctl-btn sm" onclick="toggleAddWpMode()">+ WP</button>
+            <button class="ctl-btn sm" onclick="routeDeleteLast()">Del WP</button>
+            <button class="ctl-btn sm" onclick="routeAdjSpeed(-0.5)">Spd -</button>
+            <button class="ctl-btn sm" onclick="routeAdjSpeed(0.5)">Spd +</button>
+            <button class="ctl-btn sm" onclick="postControl({action:'route_reverse'})">Reverse</button>
+            <button class="ctl-btn sm" onclick="postControl({action:'route_reset'})">Restart</button>
+            <button id="btnRouteActive" class="ctl-btn sm is-ok" onclick="toggleRouteActive()">Route on</button>
+            <button class="ctl-btn sm" onclick="fitRouteToViewport()">Fit route</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Fault &amp; load injection</h2>
+          <button class="ctl-btn sm" onclick="injectFault('reset_all', true)">Reset</button>
+        </div>
+        <div class="sec-body">
+          <div class="fault-grid">
+            <button id="btnGnssLoss" class="flt-btn" onclick="toggleFault('gnss_denied')">GNSS blackout</button>
+            <button id="btnGnssSpoof" class="flt-btn" onclick="toggleFault('gnss_corrupted')">GNSS spoof</button>
+            <button id="btnRadarLoss" class="flt-btn" onclick="toggleFault('radar_denied')">Radar loss</button>
+            <button id="btnTelDelay" class="flt-btn" onclick="toggleFault('telemetry_delay')">Telem delay</button>
+            <button id="btnNeuralFault" class="flt-btn" onclick="toggleFault('neural_fault')">Neural fault</button>
+            <button id="btnCpuStress" class="flt-btn" onclick="toggleFault('cpu_stress')">CPU stress</button>
+          </div>
+          <div class="sched-row">
+            <button id="btnAdaptive" class="ctl-btn sm is-ok" onclick="toggleFault('adaptive_scheduling')">Adaptive sched: On</button>
+            <button id="btnPlanCond" class="ctl-btn sm is-ok" onclick="toggleLayer('plan_cond', this)">Plan overlay</button>
+          </div>
+          <div class="danger-row">
+            <button class="flt-btn danger" onclick="confirmOrTrigger('kill_neural')">Kill neural PID</button>
+            <button class="flt-btn danger" onclick="confirmOrTrigger('kill_predictor')">Kill predictor</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="rail-sec rail-sec-grow">
+        <div class="sec-hdr">
+          <h2>Event log</h2>
+          <div class="seg-mini">
+            <button class="seg-mini-btn is-active" onclick="setEventFilter('ALL', this)">All</button>
+            <button class="seg-mini-btn" onclick="setEventFilter('WARN', this)">Warn</button>
+            <button class="seg-mini-btn" onclick="setEventFilter('ERROR', this)">Err</button>
+          </div>
+        </div>
+        <div class="sec-body scroll-y" id="eventTimeline"></div>
+      </section>
+    </aside>
+
+    <!-- Center Tactical Stage & Bottom Dock -->
+    <section class="center-stage">
+      <div class="chart-frame" id="tacticalPanel">
+        <div class="chart-toolbar">
+          <div class="tb-group">
+            <button id="btnFollowOwn" class="ctl-btn sm is-ok" onclick="setFollowMode(true)">Follow</button>
+            <button id="btnOrientNorth" class="ctl-btn sm is-ok" onclick="setOrientation('north')">North-up</button>
+            <button id="btnOrientCourse" class="ctl-btn sm" onclick="setOrientation('course')">Course-up</button>
+            <button id="btnOrientHdg" class="ctl-btn sm" onclick="setOrientation('heading')">Hdg-up</button>
+            <button class="ctl-btn sm" onclick="fitAllTargets()">Fit traffic</button>
+            <button class="ctl-btn sm" onclick="fitSelectedEncounter()">Fit threat</button>
+            <button id="btnRuler" class="ctl-btn sm" onclick="toggleRuler()">Ruler</button>
+            <button id="btnMinimap" class="ctl-btn sm is-ok" onclick="toggleMinimap()">Minimap</button>
+            <button class="ctl-btn sm" onclick="toggleFullscreenTactical()">Expand</button>
+          </div>
+
+          <div class="tb-group">
+            <button class="lyr-btn is-active" data-layer="world" onclick="toggleLayer('world', this)">World</button>
+            <button class="lyr-btn is-active" data-layer="bg_traffic" onclick="toggleLayer('bg_traffic', this)">BG Mesh</button>
+            <button class="lyr-btn is-active" data-layer="route" onclick="toggleLayer('route', this)">Route</button>
+            <button class="lyr-btn is-active" data-layer="hybrid" onclick="toggleLayer('hybrid', this)">Causal V4</button>
+            <button class="lyr-btn is-active" data-layer="plan_cond" onclick="toggleLayer('plan_cond', this)">Plan E4</button>
+            <button class="lyr-btn" data-layer="corridors" onclick="toggleLayer('corridors', this)" title="HELMFISH space-time escape corridors">Corridors</button>
+            <button class="lyr-btn" data-layer="alt_plans" onclick="toggleLayer('alt_plans', this)" title="Alternative verified HELMFISH continuations">Alts</button>
+            <button class="lyr-btn" data-layer="physics" onclick="toggleLayer('physics', this)">Physics T3</button>
+            <button class="lyr-btn" data-layer="ctrv" onclick="toggleLayer('ctrv', this)">CTRV</button>
+            <button class="lyr-btn" data-layer="cv" onclick="toggleLayer('cv', this)">CV</button>
+            <button class="lyr-btn" data-layer="truth" onclick="toggleLayer('truth', this)">Truth</button>
+            <button class="lyr-btn" data-layer="raw_gnss" onclick="toggleLayer('raw_gnss', this)">Raw GNSS</button>
+            <button class="lyr-btn is-active" data-layer="ellipses" onclick="toggleLayer('ellipses', this)">Cov</button>
+            <button class="lyr-btn is-active" data-layer="trails" onclick="toggleLayer('trails', this)">Trails</button>
+            <select id="selHorizon" class="ctl-sel sm" onchange="horizonLimit=Number(this.value)">
+              <option value="15">15 s</option>
+              <option value="30">30 s</option>
+              <option value="60">60 s</option>
+              <option value="120" selected>120 s</option>
+            </select>
+            <select id="selConf" class="ctl-sel sm" onchange="confMode=this.value">
+              <option value="p3" selected>P3 Cal (~90%)</option>
+              <option value="1sigma">1σ (39%)</option>
+              <option value="2sigma">2σ (86%)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <canvas id="tacticalCanvas"></canvas>
+          <div class="hud-tl mono" id="hudTopLeft">Waiting for telemetry stream...</div>
+          <div class="hud-tr mono" id="hudCursorReadout">Cursor: --</div>
+          <div class="hud-bl" id="hudLegend">
+            <span class="lg"><i class="sw own"></i>Own ship</span>
+            <span class="lg"><i class="sw causal"></i>Causal V4 (15–120s)</span>
+            <span class="lg"><i class="sw e4"></i>Plan E4</span>
+            <span class="lg"><i class="sw rte"></i>Route leg</span>
+            <span class="lg"><i class="sw cand"></i>Avoid (0–120s / 600s)</span>
+            <span class="lg"><i class="sw zone"></i>Corridors / Zones</span>
+            <span class="lg"><i class="sw crit"></i>◆ Critical</span>
+            <span class="lg"><i class="sw high"></i>□ High</span>
+            <span class="lg"><i class="sw mod"></i>Moderate</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Docked Risk Matrix & COLREG Inspector -->
+      <div class="bottom-dock">
+        <section class="dock-sec dock-table">
+          <div class="sec-hdr">
+            <h2>Traffic risk matrix</h2>
+            <span id="lblRiskSummary" class="sec-meta mono">0 targets</span>
+          </div>
+          <div class="tbl-scroll">
+            <table class="risk-tbl">
+              <thead>
+                <tr>
+                  <th>Vessel</th>
+                  <th>Encounter</th>
+                  <th>Rng</th>
+                  <th>Lin CPA</th>
+                  <th>NL CPA</th>
+                  <th>TCPA</th>
+                  <th>P(intr)</th>
+                  <th>Risk</th>
+                  <th>Tier</th>
+                </tr>
+              </thead>
+              <tbody id="riskTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="dock-sec dock-inspector" id="panelEncounter">
+          <div class="sec-hdr">
+            <h2>Encounter &amp; COLREG inspector</h2>
+            <span id="encColregBadge" class="sec-meta mono">Rules 5, 7</span>
+          </div>
+          <div class="sec-body scroll-y" id="encounterBody">
+            <div class="empty-msg">Select a target vessel on the chart or in the risk table to inspect its encounter classification, COLREG rule obligations, nonlinear CPA uncertainty, and prediction scheduler tier.</div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Right Engineering Rail (Hidden in Tactical view; shown cleanly in Engineering view) -->
+    <aside class="rail rail-right" aria-label="Engineering diagnostics and process telemetry">
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Model provenance &amp; attribution</h2>
+          <span id="lblDomTier" class="sec-meta mono">--</span>
+        </div>
+        <div class="sec-body">
+          <div class="prov-list mono" id="modelProvenanceList">
+            <div><span>Configured</span><b id="pvConfig">GRIFFITH_1.0</b></div>
+            <div><span>Executed</span><b id="pvExec">--</b></div>
+            <div><span>Contributor</span><b id="pvContrib">--</b></div>
+            <div><span>Fallback</span><b id="pvFallback">none</b></div>
+            <div><span>Gate / OOD dk</span><b id="pvGateDk">--</b></div>
+            <div><span>Degradation</span><b id="pvReason">NONE</b></div>
+          </div>
+          <div class="b3-wrap">
+            <div class="b3-lbl"><span>B3 gating horizon shares</span><span id="kvContRmse" class="mono">Cont: 0.00 / 0.00 m</span></div>
+            <div class="b3-bar">
+              <div id="b3Ph" class="b3-seg ph" style="width:70%"></div>
+              <div id="b3Phys" class="b3-seg phys" style="width:15%"></div>
+              <div id="b3Ctrv" class="b3-seg ctrv" style="width:10%"></div>
+              <div id="b3Cv" class="b3-seg cv" style="width:5%"></div>
+            </div>
+            <div class="b3-legend">
+              <span class="leg ph">PH V4</span>
+              <span class="leg phys">IMEX Phys</span>
+              <span class="leg ctrv">CTRV</span>
+              <span class="leg cv">CV</span>
+            </div>
+          </div>
+          <div class="kpi-row" style="margin-top:6px;">
+            <div class="kpi-cell"><span>d_u Surge</span><strong id="kvDu" class="mono">0 N</strong></div>
+            <div class="kpi-cell"><span>d_v Sway</span><strong id="kvDv" class="mono">0 N</strong></div>
+            <div class="kpi-cell"><span>d_r Yaw</span><strong id="kvDr" class="mono">0 N·m</strong></div>
+            <div class="kpi-cell"><span>Sw / Risk / Enc</span><strong id="kvOscCnt" class="mono">0 / 0 / 0</strong></div>
+          </div>
+          <div class="kv-line" style="margin-top:4px;"><span>Disturbance observer</span><span id="lblDoSat" class="mono">Unsaturated</span></div>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>HELMFISH strategic search</h2>
+          <span id="hfEngProfBadge" class="sec-meta mono">NORMAL</span>
+        </div>
+        <div class="sec-body">
+          <div class="prov-list mono" id="hfEngPanel">
+            <div><span>Termination</span><b id="hfEngTerm">NO_ACTION_SAFE</b></div>
+            <div><span>Depth / Ref / Beam</span><b id="hfEngDepthBeam">1/3 · L0 · B10</b></div>
+            <div><span>Cands Gen / Rej</span><b id="hfEngCands">0 / 0 (0 roll)</b></div>
+            <div><span>Search / Budget</span><b id="hfEngBudget">0 / 6500 us</b></div>
+            <div><span>Tgts / Corridors</span><b id="hfEngTgtsCorrs">0 / 0</b></div>
+            <div><span>Escape Free / Entrap</span><b id="hfEngFreeEntrap">100% / 0%</b></div>
+            <div><span>Hull Clr / Sec Risk</span><b id="hfEngHullSec">-- / 0.00</b></div>
+            <div><span>HdgMode / Rec</span><b id="hfEngHdgRec">DYNAMIC_ROUTE_LOS · OK</b></div>
+            <div><span>MaxXTE / RecT</span><b id="hfEngRouteRec">0m / 0s</b></div>
+            <div><span>Inc / Best Ch</span><b id="hfEngScores">0.00 / --</b></div>
+            <div><span>Challengers (C/S/M/R/N)</span><b id="hfEngEffort">0 · 0/0/0/0/0</b></div>
+            <div><span>Margin / Ch Gate</span><b id="hfEngChReason">OK · NONE</b></div>
+            <div><span>Maintain Reason</span><b id="hfEngMaintReason">HOLD_INCUMBENT</b></div>
+          </div>
+          <div id="hfEngSegList" class="strat-reason mono" style="margin-top:4px;white-space:normal;word-break:break-word;">Segment 1/1: HOLD_ROUTE</div>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>6-process IPC isolation</h2>
+          <span id="lblSupPid" class="sec-meta mono">SUP --</span>
+        </div>
+        <div class="sec-body" id="processTopology"></div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Predictor deadline (100 ms)</h2>
+          <span id="lblDeadlineBadge" class="sec-meta mono">0 misses</span>
+        </div>
+        <div class="sec-body">
+          <div class="timing-grid mono">
+            <div><span>Cycles</span><b id="tmCycles">0</b></div>
+            <div><span>Misses</span><b id="tmMisses">0</b></div>
+            <div><span>P50</span><b id="tmP50">--</b></div>
+            <div><span>P95</span><b id="tmP95">--</b></div>
+            <div><span>P99</span><b id="tmP99">--</b></div>
+            <div><span>P99.9</span><b id="tmP999">--</b></div>
+            <div><span>Max</span><b id="tmMax">--</b></div>
+            <div><span>Jitter</span><b id="tmJitter">--</b></div>
+          </div>
+          <canvas id="latencyCanvas" width="290" height="68"></canvas>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Multi-fidelity &amp; recorder</h2>
+          <span id="lblBenchTarget" class="sec-meta mono">World 6</span>
+        </div>
+        <div class="sec-body">
+          <div class="pop-grid mono">
+            <div><span>World Sim</span><b id="mfWorldSim">6</b></div>
+            <div><span>Tracked IPC</span><b id="mfTrackedIpc">6</b></div>
+            <div><span>MMG Active</span><b id="mfMmgActive">6</b></div>
+            <div><span>PH Neural</span><b id="mfNeuralActive">1</b></div>
+            <div><span>Rendered</span><b id="mfRendered">6</b></div>
+            <div><span>Spawns / Desp</span><b id="mfChurn">0 / 0</b></div>
+          </div>
+          <div class="kpi-row" style="margin-top:4px;">
+            <div class="kpi-cell"><span>FPS / P95</span><strong id="rbFps" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>Frame P99</span><strong id="rbFrameP99" class="mono">--</strong></div>
+            <div class="kpi-cell"><span>Dropped / OOO</span><strong id="rbDropped" class="mono">0 / 0</strong></div>
+            <div class="kpi-cell"><span>Recorded</span><strong id="rbTgtCount" class="mono">0 frames</strong></div>
+          </div>
+          <div class="btn-grid-4" style="margin-top:5px;">
+            <button id="btnAutoRec" class="ctl-btn sm is-ok" onclick="toggleAutoRecorder()">Auto: On</button>
+            <button class="ctl-btn sm" onclick="captureEncounterSnapshot()">Capture</button>
+            <button class="ctl-btn sm" onclick="exportRecorderJson()">Export</button>
+            <button class="ctl-btn sm" onclick="clearRecorderFrames()">Clear</button>
+          </div>
+          <div id="recorderList" class="rec-list"></div>
+        </div>
+      </section>
+
+      <section class="rail-sec">
+        <div class="sec-hdr">
+          <h2>Runtime disclosure</h2>
+          <span class="sec-meta">Advisory</span>
+        </div>
+        <div class="sec-body mono contract-list" id="runtimeContractInfo"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="statusbar">
+    <span id="footerStatus" class="mono">Initializing stream...</span>
+    <span>Advisory Research Prototype — Not IEC 61162 / IMO COLREGs Certified</span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
