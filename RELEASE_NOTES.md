@@ -1,43 +1,59 @@
-# NEREUS RT v1.0.0 — Release Notes (`GRIFFITH 1.0 + HELMFISH 1.0`)
+# NEREUS RT v1.1.0 — Engineering & Reliability Update
 
-## Hackathon publication candidate
+NEREUS RT v1.1.0 brings together five engineering validation and hardening campaigns. It improves how the simulator shares predictions with collision assessment, strengthens service recovery and native QNX lifecycle behavior, and publishes reproducible scientific evidence.
 
-Phase V is the conditionally qualified source candidate prepared for the repository. Phase IV remains deployed separately. The scientific figures link to the measured host improvement, native functional checks and remaining qualification limits. [Scientific figures](docs/media/research/README.md) · [Devpost](https://devpost.com/software/nereus-rt) · [Demonstration video](https://www.youtube.com/watch?v=P8Og0WxlcsQ)
+**Conditionally qualified for the audited simulator profiles.** NEREUS RT is an uncertified, simulation-only research prototype. Native QNX validation ran in VMware. The separately deployed Phase IV candidate retains its original build and evidence.
 
-> **Release & License:** Official **`v1.0.0`** public release licensed under **GNU Affero General Public License v3.0 (`AGPL-3.0`)**; see [LICENSE](LICENSE).  
-> **Scope Notice:** **NEREUS RT** is distributed exclusively as a **simulation-only research prototype** containing original C++20/HTML/Python source code and independently trained synthetic open assets (`zero_proprietary_data: true`). Confidential thesis neural weights (`V4`/`E4`), `DaRUS-2905` logs/fitted coefficients, external proprietary simulator assets, proprietary QNX SDP runtime components/images, and QNX benchmark telemetry logs are omitted.
+## Performance breakthrough
 
-## Phase V independent audit candidate
+Collision assessment now uses bounded polling for new prediction publications. The matched Phase II WSL2 runs used 48 simulated contacts.
 
-Phase IV remains the preserved, conditionally qualified simulator candidate. Phase V verifies QNX service shutdown, diagnostic namespace and snapshot behavior, IPC transaction deadlines, and resource ownership in a separate build. It uses shared-memory ABI version 7 and keeps the original simulator authority boundaries and acceptance criteria. The model assets retain their existing hashes. See the candidate disposition and reproduction commands in the [qualification report](Validations.md) and [public evidence index](validation/PUBLIC_EVIDENCE.md).
+| Response-time measure | Independent periodic processing | Bounded publication polling | Reduction |
+| --- | ---: | ---: | ---: |
+| Nominal telemetry-to-risk P99 | 106.21 ms | **34.73 ms** | 67.3% |
+| Controlled-stress telemetry-to-risk P99 | 99.27 ms | **14.24 ms** | 85.7% |
+| Nominal median prediction-to-collision handoff | 79.65 ms | **2.90 ms** | 96.4% |
 
----
+Summed worker CPU use did not increase in either measured pair. Phase IV paired runs reproduced the publication handoff improvement on the native QNX profiles tested. The host figures describe those sampled workloads, and native quantitative measurements remain outside the public release. [Timing methods and figures](https://github.com/imag0/Nereus-RT/tree/v1.1.0/docs/media/research)
 
-## Historical v1.0.0 highlights
+## Engineering improvements
 
-- **Six-Process QNX 8.0 Microkernel Isolation (`nereus_supervisor` + 5 Workers):**
-  The QNX backend requests `SCHED_FIFO` priorities for the six processes and uses `MsgSendv`/`MsgReplyv` with `TimerTimeout`, CRC-32 framing, POSIX shared memory, `slog2f`, and a diagnostic resource manager. The collision service uses bounded publication polling. The runtime requests selected QNX abilities and runs within the deployment's security policy.
-- **GRIFFITH `1.0` (`GRIFFITH_B3_Causal_C4_TCN`) Independently Trained Public Model:**
-  - `161,452`-parameter pure-C++20 `NRTW0001` neural bundle ([models/nereus_griffith.nrtw](models/nereus_griffith.nrtw), `701,006` B) trained from scratch strictly on synthetic C++20 `SE(2)` + `DO-EKF` trajectories ([tools/training/n3_data_gen.cpp](tools/training/n3_data_gen.cpp); `1,804` episode-disjoint episodes / `30,668` windows; `zero_proprietary_data: true`).
-  - Reduces held-out synthetic `test` (`3,740` windows) `120 s` causal ADE from `103.4 m` (`Public_T3_Causal`) to **`39.5 m`** (`25.2 m` operational `A5` vs `50.0 m` `T3_Operational`), with sub-2-millimeter PyTorch-vs-C++ `B3` trajectory parity (`0.00175 m` on Windows), conformal `HetCov` calibrated on `cal` (`89.93%` coverage on `test`), and calibrated `5-NN` OOD gating (`d0 = 3.01874`).
-  - Preserves deterministic `Open_Baseline_PH_B3` ([models/nereus_open_baseline.nrtw](models/nereus_open_baseline.nrtw)) and immediate `TIER4 -> TIER3` passive `SE(2)` `IMEX` fallback + watchdog respawn on worker termination.
-- **10,000-Vessel Risk-Adaptive Scaling & Offline Command UI:**
-  - `0 / 120` prediction misses and `0 / 120` E2E misses per configuration across all `21` host benchmark matrices (`6..10,000` vessels, `0 / 2,520` total cycles per host OS; `0 / 5,040` across Windows 11 and Linux WSL2).
-  - Embedded `100%` offline HTTP/SSE Maritime Command UI (`225.9–238.4 FPS` measured on host Chromium across `6..500` rendered targets).
-- **Opt-In HELMFISH Strategic Planner & COLREG-1972 Engine:**
-  - Deterministic Part B collision rules (`Rules 2, 5–10, 13–19`) plus persistent incumbent-challenger avoidance (`EXPERIMENTAL_AVOIDANCE`) with explicit unresolved-risk reporting on physical entrapments.
-- **Native QNX Build/Codelab & Full Reproduction Guide:**
-  - Updated [docs/QNX_CODELAB_TUTORIAL.md](docs/QNX_CODELAB_TUTORIAL.md) for hands-on microkernel/fault-injection labs and [tools/training/README.md](tools/training/README.md) for full end-to-end synthetic dataset generation and PyTorch training reproduction.
+- Time-aligned prediction history reduces simulator reset discontinuities. The original 10 m regression threshold remains in place.
+- IPC accounts for transaction-wide deadlines. Prediction freshness gates and estimator input validation reject stale or invalid inputs.
+- The supervisor HTTP thread has explicit POSIX stack sizing, correcting the overflow observed in the WSL test.
+- HELMFISH includes targeted simulator planner stability and route recovery fixes. Experimental avoidance remains opt-in.
+- Native QNX changes cover bounded resource-manager shutdown, independent deployment namespaces, and coherent diagnostic snapshots. The Phase V fixture verified denial of physical-memory mapping for the inspected supervisor and five workers.
+- The six-process runtime uses shared-memory ABI 7. The public GRIFFITH 1.0 and Open Synthetic Baseline models retain their Phase V bytes.
 
----
+## Validation and verification
 
-## Verification Summary (`v1.0.0`)
+| Campaign | Verified result |
+| --- | --- |
+| Phase I portable replay | 100 million simulated ticks across one million seeded encounters in the longer campaign |
+| Phase I numerical validation | One million independent differential cases and one million property evaluations on the same input population |
+| Phase I abstract safety model | 8,064 reachable states and 76,608 transitions explored to closure |
+| Phase II mutation testing | All 48 curated non-equivalent mutants detected across the initial test and survivor retest |
+| Phase V standard regression | 11 of 11 each on Windows, Alpine Linux on WSL2, and native QNX |
+| Phase V native faults and lifecycle | 13 of 13 integrated QNX fault profiles, 100 of 100 resource-manager cycles, and 100 of 100 supervisor cycles |
+| Phase V portable parity and replay | 3,328 numerical fields within predefined tolerances across all three environments, with an identical replay digest over two million ticks per environment |
 
-- **Regression status by candidate and platform** is recorded in [Validations.md](Validations.md) with the corresponding fixture and build provenance.
-- **Endurance Harnesses Included:** Dedicated host ([tools/run_endurance_windows.ps1](tools/run_endurance_windows.ps1), [tools/run_endurance_linux.sh](tools/run_endurance_linux.sh)) and target ([tools/run_endurance_qnx.sh](tools/run_endurance_qnx.sh)) endurance runners are provided for local target testing (QNX benchmark metrics are withheld pending BlackBerry QNX Non-Commercial QDL Section 4.6(i) clarification).
+Historical failures and build-specific results remain in the validation report. Known limitations include constrained planner search, latency tails under contention, broader shared-memory concurrency verification, and undercoverage on shifted synthetic inputs. Full operational qualification and real-vessel validation remain open. [Engineering validation](https://github.com/imag0/Nereus-RT/blob/v1.1.0/Validations.md) · [Public evidence](https://github.com/imag0/Nereus-RT/blob/v1.1.0/validation/PUBLIC_EVIDENCE.md) · [Known limitations](https://github.com/imag0/Nereus-RT/blob/v1.1.0/KNOWN_LIMITATIONS.md)
 
----
+## Downloads and source
 
-## Important Limitations
+- **Windows x86-64** · Extract the ZIP and run `launch_demo.ps1` with PowerShell.
+- **Linux x86-64** · Extract the tarball and run `./launch_demo.sh`.
+- **Integrity** · Compare the archive's SHA-256 with `SHA256SUMS.txt`.
 
-NEREUS RT is a **simulation-only research prototype**, **not** certified maritime navigation hardware or software (`DISCLAIMER.md`, `KNOWN_LIMITATIONS.md`). GRIFFITH accuracy reflects synthetic simulations only and must not be interpreted as real-world sea-trial performance.
+Each host archive includes the runtime, public models, the offline browser interface, launch instructions, and licence notices. For QNX Neutrino 8.0, build from the corresponding source with a separately obtained, licensed QNX SDP. [Corresponding source and build instructions](https://github.com/imag0/Nereus-RT/tree/v1.1.0) · [QNX guide](https://github.com/imag0/Nereus-RT/blob/v1.1.0/docs/QNX_INTEGRATION.md)
+
+## Source provenance
+
+The packaged host binaries are new builds from the v1.1.0 tag. The tag is based on the reviewed Phase V publication `f0b79658244613d0d71a3d39ab0591b33c46546885d92bd451c25c29ba5a4894`. The CMake project version is the only change in the frozen runtime file set. The archived Phase V qualification fingerprint identifies the earlier build. The package source fingerprint includes the version metadata.
+
+| Runtime manifest | SHA-256 |
+| --- | --- |
+| Audited Phase V | `adb8211323b3a8ee6e76e215e8128d861935d1a41c7d594202787c1ad6873806` |
+| v1.1.0 package source | `6d86ff1619e2aef14ed4fe2b48bec1fe49b388adb1b30fe6e49e43ccf5d43ff3` |
+
+Released under AGPL-3.0. [Licence](https://github.com/imag0/Nereus-RT/blob/v1.1.0/LICENSE) · [v1.0.0 release archive](https://github.com/imag0/Nereus-RT/releases/tag/v1.0.0) · [Demonstration video](https://www.youtube.com/watch?v=P8Og0WxlcsQ) · [QNX Global Hackathon submission](https://devpost.com/software/nereus-rt)
