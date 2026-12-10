@@ -12,6 +12,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <vector>
 
@@ -267,9 +269,9 @@ void benchmark_colreg_vs_naive_port_approach() {
               << ", risk_osc=" << eng.risk_oscillation_count() << "\n";
 }
 
-void test_port_approach_experimental_avoidance_feasible() {
+void test_port_approach_experimental_avoidance_feasible(const StrategicPlannerConfig& config = {}) {
     CollisionRiskEngine eng;
-    ExperimentalManoeuvrePlanner planner;
+    StrategicNavigator planner(config);
     MaritimeScenarioGenerator gen;
     VesselParams vp = VesselParams::default_darus_patrol();
     FaultControlState f{};
@@ -285,6 +287,9 @@ void test_port_approach_experimental_avoidance_feasible() {
     bool stuck_infeasible = false;
     std::vector<VesselPredictionResult> tpreds(6);
     std::vector<TargetCollisionRisk> risks(6);
+    const char* trace_path = std::getenv("NEREUS_RT_PORT_TRACE");
+    std::vector<CandidateManoeuvrePlan> trace;
+    if (trace_path) trace.reserve(900);
 
     for (int step = 0; step < 900; ++step) {
         auto snap = gen.step_and_emit(0.1, f, (step > 0) ? &latest_plan : nullptr);
@@ -303,17 +308,34 @@ void test_port_approach_experimental_avoidance_feasible() {
             snap.own_truth, own_p, snap.traffic, tpreds.data(), snap.traffic_count,
             risks.data(), 6, snap.sim_time_s, snap.visibility, snap.waterway
         );
-        latest_plan = planner.evaluate_plan(
+        latest_plan = planner.evaluate(
             snap.sim_time_s, snap.tick_seq, 0ULL, 1, true,
             snap.visibility, snap.waterway, snap.own_truth, snap.route_progress,
             snap.traffic, tpreds.data(), risks.data(), snap.traffic_count
         );
         if (latest_plan.manoeuvre_active && !latest_plan.infeasible) ever_manoeuvred = true;
         if (step >= 50 && step <= 150 && latest_plan.infeasible) stuck_infeasible = true;
+        if (trace_path) trace.push_back(latest_plan);
+    }
+    if (trace_path) {
+        std::ofstream out(trace_path);
+        out << "time_s,plan_id,state,switches,heading_rad,speed_scale,blocker,cpa_m,no_action_cpa_m,"
+               "incumbent_score,challenger_score,challenger_cpa_m,search_us,budget_us,nodes,depth,exhausted,reason\n";
+        for (const auto& plan : trace) {
+            out << std::setprecision(12) << plan.sim_time_s << ',' << plan.plan_id << ','
+                << StrategicNavigator::state_name(plan.avoidance_state) << ',' << plan.plan_switch_count << ','
+                << plan.cmd_heading_rad << ',' << plan.speed_scale << ',' << plan.blocking_target_id << ','
+                << plan.min_predicted_cpa_m << ',' << plan.no_action_cpa_m << ',' << plan.incumbent_score << ','
+                << plan.best_challenger_score << ',' << plan.best_challenger_cpa_m << ',' << plan.search_us << ','
+                << plan.search_budget_us << ',' << plan.nodes_evaluated << ',' << unsigned(plan.completed_depth) << ','
+                << unsigned(plan.search_budget_exhausted) << ',' << plan.replan_reason << '\n';
+        }
     }
     if (min_cpa_seen <= 110.0) {
         std::cerr << "MIN_CPA DIAG: id=" << min_id << " t=" << min_t << " dist=" << min_cpa_seen << "\n";
     }
+    std::cout << "Port approach separation=" << min_cpa_seen << " replans=" << latest_plan.replan_count
+              << " switches=" << latest_plan.plan_switch_count << std::endl;
     assert(ever_manoeuvred);
     assert(!stuck_infeasible);
     assert(min_cpa_seen > 110.0);
@@ -542,7 +564,13 @@ void test_strategic_no_action_blunder_recovery_and_perf() {
               << ", replans=" << p.replan_count << ", max_search_us=" << max_search_us << " us)\n";
 }
 
-void test_phase6_causal_continuity_and_independence() {
+std::chrono::steady_clock::time_point deterministic_budget_clock() {
+    static thread_local std::chrono::microseconds time{};
+    time += std::chrono::microseconds(20);
+    return std::chrono::steady_clock::time_point(time);
+}
+
+void test_phase6_causal_continuity_and_independence(bool deterministic = false) {
     auto find_asset = [](const char* rel) -> std::string {
         const char* bases[] = {".", "..", "../.."};
         for (const char* b : bases) {
@@ -573,7 +601,17 @@ void test_phase6_causal_continuity_and_independence() {
     gen.configure("crossing_lanes", mcfg.vessel, 6, 20261215ULL);
 
     CollisionRiskEngine risk_eng;
-    auto nav_ptr = std::make_unique<StrategicNavigator>();
+    StrategicPlannerConfig planner_config;
+    if (deterministic) planner_config.budget_clock = deterministic_budget_clock;
+    if (const char* budget = std::getenv("NEREUS_RT_NAV_BUDGET_SCALE")) {
+        const double scale = std::stod(budget);
+        assert(scale > 0.0 && scale <= 1.0);
+        planner_config.budget_normal_us *= scale;
+        planner_config.budget_deep_us *= scale;
+        planner_config.budget_emergency_us *= scale;
+        planner_config.budget_swarm_us *= scale;
+    }
+    auto nav_ptr = std::make_unique<StrategicNavigator>(planner_config);
     CandidateManoeuvrePlan exp_plan{};
     std::vector<VesselPredictionResult> tpreds(6);
     std::vector<TargetCollisionRisk> risks(6);
@@ -586,6 +624,12 @@ void test_phase6_causal_continuity_and_independence() {
     int large_inflections = 0;
     double min_ood_gate = 1.0;
     bool checked_independence = false;
+    std::ofstream trace;
+    if (const char* path = std::getenv("NEREUS_RT_NAV_TRACE")) {
+        trace.open(path);
+        trace << "step,sim_s,plan_id,plan_state,search_us,termination,cmd_heading,cmd_speed,"
+            "east,north,yaw,u,v,r,d_u,d_v,d_r,ood_distance,ood_gate,abstain\n" << std::setprecision(17);
+    }
     VesselPredictionResult prev_own{};
     double prev_sim_t = -1.0;
 
@@ -695,6 +739,15 @@ void test_phase6_causal_continuity_and_independence() {
                     );
                     if (res.tier_used == PredictionTier::TIER4_HYBRID_PH_V3) saw_tier4 = true;
                     min_ood_gate = std::min(min_ood_gate, res.ood_gate);
+                    if (trace) {
+                        trace << step << ',' << est.sim_time_s << ',' << exp_plan.plan_id << ','
+                            << int(exp_plan.avoidance_state) << ',' << exp_plan.search_us << ','
+                            << int(exp_plan.termination_reason) << ',' << exp_plan.cmd_heading_rad
+                            << ',' << exp_plan.cmd_speed_mps;
+                        for (double value : est.state9) trace << ',' << value;
+                        trace << ',' << dk_a << ',' << gate_a << ',' << int(abs_a) << '\n';
+                        trace.flush();
+                    }
                     assert(!abs_a && gate_a > 0.50);
                     if (prev_own.valid && prev_sim_t > 0.0 && (step % 10) == 1) {
                         double dt_c = est.sim_time_s - prev_sim_t;
@@ -1184,6 +1237,15 @@ struct RouteLifecycleRun {
     uint32_t switches = 0;
 };
 
+struct RouteLifecycleSample {
+    double time_s, separation_m, cross_track_m, own_heading_rad, command_heading_rad, command_speed_mps;
+    double search_us, budget_us;
+    uint32_t plan_id, nodes;
+    unsigned state, budget_exhausted, feasible;
+    std::array<char, 64> reason;
+    double yaw_rad_s, route_course_rad, no_action_cpa_m, recovery_cpa_m;
+};
+
 RouteLifecycleRun simulate_route_lifecycle(
     const char* route_label,
     const VoyagePlan& route_plan_in,
@@ -1191,7 +1253,9 @@ RouteLifecycleRun simulate_route_lifecycle(
     const State6& init_own,
     std::vector<TrafficVesselTelemetry> tgts,
     const std::vector<WorldPolygonZone>& zones,
-    double duration_s
+    double duration_s,
+    const StrategicPlannerConfig& planner = {},
+    std::vector<RouteLifecycleSample>* trace = nullptr
 ) {
     RouteLifecycleRun out;
     VesselParams vp = VesselParams::default_darus_patrol();
@@ -1199,7 +1263,7 @@ RouteLifecycleRun simulate_route_lifecycle(
     rp.set_plan(route_plan_in);
     SimulatedVesselController ctrl;
     ctrl.reset(18.85, 0.0);
-    StrategicNavigator nav;
+    StrategicNavigator nav(planner);
     CollisionRiskEngine risk_eng;
 
     State6 own = init_own;
@@ -1253,6 +1317,16 @@ RouteLifecycleRun simulate_route_lifecycle(
             if (left_monitor && out.saw_recover && plan.avoidance_state == AvoidanceState::MONITOR) {
                 out.saw_monitor_after_rec = true;
             }
+            if (trace) {
+                const double separation = std::hypot(tgts.front().state[0] - own[0], tgts.front().state[1] - own[1]);
+                RouteLifecycleSample sample{t, separation, route.cross_track_error_m, own[2],
+                    plan.cmd_heading_rad, plan.cmd_speed_mps, plan.search_us, plan.search_budget_us,
+                    plan.plan_id, plan.nodes_evaluated, static_cast<unsigned>(plan.avoidance_state),
+                    plan.search_budget_exhausted, plan.recovery_feasible, {}, own[5], route.leg_course_rad,
+                    plan.no_action_cpa_m, plan.min_predicted_cpa_m};
+                std::copy_n(plan.replan_reason, sample.reason.size() - 1, sample.reason.begin());
+                trace->push_back(sample);
+            }
         }
         uint8_t leg_idx = 0;
         double hdg_sp = 0.0;
@@ -1281,6 +1355,52 @@ VoyagePlan make_straight_test_route() {
     rp.waypoints[1].east_m = 0.0;
     rp.waypoints[1].north_m = 6000.0;
     return rp;
+}
+
+int fixture_clock_step_us = 20;
+
+std::chrono::steady_clock::time_point fixture_budget_clock() {
+    thread_local std::chrono::steady_clock::time_point current{};
+    current += std::chrono::microseconds(fixture_clock_step_us);
+    return current;
+}
+
+StrategicPlannerConfig fixed_budget_fixture(int step_us) {
+    fixture_clock_step_us = step_us;
+    StrategicPlannerConfig config;
+    config.budget_clock = fixture_budget_clock;
+    return config;
+}
+
+void test_overtaking_route_recovery(const StrategicPlannerConfig& planner = {}) {
+    const char* trace_path = std::getenv("NEREUS_RT_OVERTAKING_TRACE");
+    std::vector<RouteLifecycleSample> samples;
+    if (trace_path) samples.reserve(520);
+    const auto ov = simulate_route_lifecycle("open_sea", make_straight_test_route(), WaterwayType::OPEN_SEA,
+        {0.0, 0.0, 0.0, 6.02, 0.0, 0.0}, {make_tgt(103, 5.0, 420.0, 0.0, 2.5)}, {}, 260.0,
+        planner, trace_path ? &samples : nullptr);
+    if (trace_path) {
+        std::ofstream trace(trace_path);
+        trace << "time_s,separation_m,cross_track_m,heading_rad,command_rad,command_speed_mps,search_us,budget_us,"
+                 "plan_id,nodes,state,budget_exhausted,recovery_feasible,replan_reason,"
+                 "yaw_rad_s,route_course_rad,no_action_cpa_m,active_cpa_m\n";
+        for (const auto& sample : samples) {
+            trace << std::setprecision(12) << sample.time_s << ',' << sample.separation_m << ','
+                << sample.cross_track_m << ',' << sample.own_heading_rad << ',' << sample.command_heading_rad << ','
+                << sample.command_speed_mps << ',' << sample.search_us << ',' << sample.budget_us << ','
+                << sample.plan_id << ',' << sample.nodes << ',' << sample.state << ',' << sample.budget_exhausted
+                << ',' << sample.feasible << ',' << sample.reason.data() << ',' << sample.yaw_rad_s << ','
+                << sample.route_course_rad << ',' << sample.no_action_cpa_m << ',' << sample.recovery_cpa_m << '\n';
+        }
+    }
+    std::cout << "Overtaking lifecycle separation=" << ov.min_sep_m << " recover=" << ov.saw_recover
+        << " clear=" << ov.saw_clear << " monitor=" << ov.saw_monitor_after_rec
+        << " final_xte=" << ov.final_xte_m << " final_heading_error=" << ov.final_hdg_err_deg
+        << " switches=" << ov.switches << std::endl;
+    assert(ov.ever_avoided && ov.min_sep_m >= 170.0);
+    assert(ov.saw_recover && ov.saw_clear && ov.saw_monitor_after_rec);
+    assert(std::abs(ov.final_xte_m) < 15.0 && ov.final_hdg_err_deg < 4.0);
+    assert(ov.switches <= 2);
 }
 
 void test_route_recovery_lifecycle_and_constraints() {
@@ -1317,13 +1437,9 @@ void test_route_recovery_lifecycle_and_constraints() {
         assert(std::abs(ho.final_xte_m) < 15.0 && ho.final_hdg_err_deg < 4.0);
         assert(ho.switches <= 2);
 
-        auto ov = simulate_route_lifecycle("open_sea", straight_rp, WaterwayType::OPEN_SEA,
-                                           {0.0, 0.0, 0.0, 6.02, 0.0, 0.0},
-                                           {make_tgt(103, 5.0, 420.0, 0.0, 2.5)}, {}, 260.0);
-        assert(ov.ever_avoided && ov.min_sep_m >= 170.0);
-        assert(ov.saw_recover && ov.saw_clear && ov.saw_monitor_after_rec);
-        assert(std::abs(ov.final_xte_m) < 15.0 && ov.final_hdg_err_deg < 4.0);
-        assert(ov.switches <= 2);
+        test_overtaking_route_recovery();
+        test_overtaking_route_recovery(fixed_budget_fixture(800));
+        test_overtaking_route_recovery(fixed_budget_fixture(1200));
     }
 
     // 4. Secondary target across return path: safely defers/replans, then re-acquires route
@@ -1558,12 +1674,32 @@ void test_anytime_challenger_and_proportionate_avoidance() {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    const std::string fixture = argc >= 2 ? argv[1] : "";
+    if (fixture == "--overtaking" || fixture == "--port-approach") {
+        if (argc > 3) return 2;
+        StrategicPlannerConfig planner;
+        if (argc == 3) {
+            const int step_us = std::atoi(argv[2]);
+            if (step_us < 1 || step_us > 20000) return 2;
+            planner = fixed_budget_fixture(step_us);
+        }
+        if (fixture == "--overtaking") test_overtaking_route_recovery(planner);
+        else test_port_approach_experimental_avoidance_feasible(planner);
+        return 0;
+    }
+    if (argc == 2 && (std::string(argv[1]) == "--phase6" ||
+                     std::string(argv[1]) == "--phase6-deterministic")) {
+        test_phase6_causal_continuity_and_independence(std::string(argv[1]) == "--phase6-deterministic");
+        return 0;
+    }
     test_rule13_overtaking_and_being_overtaken_persistence();
     test_rule14_15_16_17_crossing_and_escalation();
     test_rule18_rule19_ais_discrepancy_and_infeasibility();
     benchmark_colreg_vs_naive_port_approach();
     test_port_approach_experimental_avoidance_feasible();
+    test_port_approach_experimental_avoidance_feasible(fixed_budget_fixture(1900));
+    test_port_approach_experimental_avoidance_feasible(fixed_budget_fixture(2600));
     test_traffic_behavior_presets_and_mmg_stability();
     test_procedural_world_reproducibility_and_rolling_horizon();
     test_strategic_no_action_blunder_recovery_and_perf();

@@ -67,8 +67,8 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 140; ++i) {
         platform::sleep_ms(50);
         const auto* s = shm.ptr();
-        *pred_snap = s->latest_predictions;
-        *risk_snap = s->latest_risks;
+        if (!ipc::read_snapshot(s->pred_seq, s->latest_predictions, *pred_snap) ||
+            !ipc::read_snapshot(s->risk_seq, s->latest_risks, *risk_snap)) continue;
         bool healthy_tier4 = (
             pred_snap->tick_seq > 20 &&
             pred_snap->own_pred.valid &&
@@ -145,7 +145,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 140; ++i) {
         platform::sleep_ms(50);
         const auto* s = shm.ptr();
-        *pred_snap = s->latest_predictions;
+        if (!ipc::read_snapshot(s->pred_seq, s->latest_predictions, *pred_snap)) continue;
         bool ok2 = (
             pred_snap->reset_epoch == 2 &&
             pred_snap->tick_seq > 12 &&
@@ -195,6 +195,14 @@ int main(int argc, char** argv) {
                   << " ep2_steady=" << ep2_steady << "\n";
     }
     NRT_CHECK(ep2_ready);
+    if (!(pred_snap->continuity_rmse_m < 10.0)) {
+        std::cerr << "Epoch 2 continuity: rmse_m=" << pred_snap->continuity_rmse_m
+                  << " overall_rmse_m=" << pred_snap->overall_continuity_rmse_m
+                  << " tick=" << pred_snap->tick_seq
+                  << " prediction_seq=" << pred_snap->prediction_seq
+                  << " estimate_time_s=" << pred_snap->own_est.sim_time_s
+                  << " executed_model=" << pred_snap->own_pred.executed_model << '\n';
+    }
     NRT_CHECK(pred_snap->continuity_rmse_m < 10.0);
     NRT_CHECK(pred_snap->own_est.health.gnss_rejected_count == 0);
     NRT_CHECK(shm.ptr()->latest_avoidance_plan.experimental_enabled == 1);

@@ -77,7 +77,6 @@ CSV_FILE="$LOG_DIR/endurance_qnx_${MODE}.csv"
 JSON_FILE="$BENCH_DIR/endurance_qnx_${MODE}.json"
 STATE_TMP="/tmp/nereus_qnx_endur_state_$$.json"
 SUP_PID=""
-ACTIVE_PIDS=""
 
 log_msg() {
     ts=$(date "+%Y-%m-%d %H:%M:%S" 2>/dev/null || echo "now")
@@ -87,36 +86,45 @@ log_msg() {
 }
 
 cleanup() {
+    trap - EXIT
     set +e
-    if [ -n "$SUP_PID" ] && kill -0 "$SUP_PID" 2>/dev/null; then
-        kill "$SUP_PID" 2>/dev/null || true
-        w=0
-        while [ "$w" -lt 10 ] && kill -0 "$SUP_PID" 2>/dev/null; do
+    if [ -n "$SUP_PID" ] && pidin -p "$SUP_PID" family | awk -v pid="$SUP_PID" -v parent="$$" '
+        $1 == pid && $5 == parent && $2 ~ /(^|\/)nereus_supervisor$/ { found=1 }
+        END { exit !found }'; then
+        kill -TERM "$SUP_PID" 2>/dev/null
+        attempts=0
+        while kill -0 "$SUP_PID" 2>/dev/null && [ "$attempts" -lt 10 ]; do
             sleep 1
-            w=$((w + 1))
+            attempts=$((attempts + 1))
         done
         if kill -0 "$SUP_PID" 2>/dev/null; then
-            kill -9 "$SUP_PID" 2>/dev/null || true
+            log_msg "[ERROR] Supervisor remained active after its shutdown interval"
+            rm -f "$STATE_TMP"
+            exit 1
         fi
+        wait "$SUP_PID" || { log_msg "[ERROR] Supervisor reported a failed shutdown"; rm -f "$STATE_TMP"; exit 1; }
     fi
-    for p in $ACTIVE_PIDS; do
-        if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then
-            kill -9 "$p" 2>/dev/null || true
-        fi
-    done
-    rm -f "$STATE_TMP" /dev/shmem/nereus_rt_${RUN_NS}* 2>/dev/null || true
+    rm -f "$STATE_TMP"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 1' INT TERM
 
+CONFIRMED_COMMANDS=0
+FAILED_COMMANDS=0
 post_fault() {
     payload=$1
-    curl -fsS --max-time 3 -X POST "http://127.0.0.1:${PORT}/api/fault" \
+    if reply=$(curl -fsS --max-time 3 -X POST "http://127.0.0.1:${PORT}/api/fault" \
         -H "Content-Type: application/json" \
-        -d "$payload" >/dev/null 2>&1 || true
+        -d "$payload") && printf '%s\n' "$reply" | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true[[:space:]]*[,}]'; then
+        CONFIRMED_COMMANDS=$((CONFIRMED_COMMANDS + 1))
+    else
+        FAILED_COMMANDS=$((FAILED_COMMANDS + 1))
+        log_msg "[ERROR] Fault command transport or acknowledgement failed for $payload"
+    fi
 }
 
 : > "$RUN_LOG"
-printf "elapsed_s,sim_time_s,proc_count,restarts,cycles,misses,p50_us,p99_us,ood_gate,sim_vessels,tracked_vessels,mmg_active,mem_mb,free_kb\n" > "$CSV_FILE"
+printf "elapsed_s,sim_time_s,proc_count,restarts,cycles,misses,p50_us,p99_us,ood_gate,sim_vessels,tracked_vessels,mmg_active,mem_mb,free_kb,reset_epoch,tick_seq,prediction_seq\n" > "$CSV_FILE"
 
 log_msg "[INFO] NEREUS RT QNX Endurance Runner starting: mode=$MODE total_sec=$TOTAL_SEC port=$PORT ns=$RUN_NS sup=$SUP_BIN"
 
@@ -135,7 +143,7 @@ READY=0
 WAIT_I=0
 while [ "$WAIT_I" -lt 40 ]; do
     if curl -fsS --max-time 2 "${BASE_URL}/api/state" > "$STATE_TMP" 2>/dev/null; then
-        if grep -q '"ownship"' "$STATE_TMP"; then
+        if grep -q '"ownship"' "$STATE_TMP" && grep -Eq "\"supervisor_pid\"[[:space:]]*:[[:space:]]*$SUP_PID([[:space:]]*[,}])" "$STATE_TMP"; then
             READY=1
             break
         fi
@@ -159,6 +167,9 @@ MISSED_POLLS=0
 NAN_OR_INF=0
 STALL_COUNT=0
 LAST_SIM_T="-1"
+LAST_SIM_EPOCH="-1"
+LAST_TICK="-1"
+LAST_PREDICTION="-1"
 MAX_P99_US="0.0"
 MIN_MEM_MB=""
 START_MEM_MB=""
@@ -230,7 +241,8 @@ while [ "$ELAPSED" -lt "$TOTAL_SEC" ]; do
         fi
     fi
 
-    if curl -fsS --max-time 3 "${BASE_URL}/api/state" > "$STATE_TMP" 2>/dev/null; then
+    if curl -fsS --max-time 3 "${BASE_URL}/api/state" > "$STATE_TMP" 2>/dev/null &&
+       grep -Eq "\"supervisor_pid\"[[:space:]]*:[[:space:]]*$SUP_PID([[:space:]]*[,}])" "$STATE_TMP"; then
         if grep -qiE ':[ ]*(nan|-?inf(inity)?)([,}]|$)' "$STATE_TMP"; then
             NAN_OR_INF=$((NAN_OR_INF + 1))
             log_msg "[WARN] Non-finite JSON value observed at T+${ELAPSED}s"
@@ -240,14 +252,34 @@ while [ "$ELAPSED" -lt "$TOTAL_SEC" ]; do
         PARSED=$(awk '
         BEGIN {
             RS=","; FS=":";
-            sim_t="0"; misses="0"; cycles="0"; p50="0"; p99="0";
+            sim_t=""; epoch=""; tick=""; prediction="";
+            misses="0"; cycles="0"; p50="0"; p99="0";
             ood="0"; sim_v="0"; trk_v="0"; mmg_v="0"; restarts=0; pids="";
         }
-        {
-            gsub(/[{}[\]]/, "", $0);
-            if ($0 ~ /"sim_time_s":/) {
-                split($0, a, "\"sim_time_s\":"); sim_t = a[2];
+        function advance(token,    i, c) {
+            for (i=1; i<=length(token); i++) {
+                c=substr(token,i,1);
+                if (escaped) { escaped=0; continue; }
+                if (quoted && c=="\\") { escaped=1; continue; }
+                if (c=="\"") { quoted=!quoted; continue; }
+                if (!quoted && (c=="{" || c=="[")) depth++;
+                if (!quoted && (c=="}" || c=="]")) depth--;
             }
+        }
+        {
+            key=$1;
+            if (!quoted && depth == 0) sub(/^[[:space:]]*\{/, "", key);
+            if (!quoted && depth <= 1) {
+                value=$2;
+                sub(/^[[:space:]]*/, "", value);
+                sub(/[[:space:]}]*$/, "", value);
+                if (key ~ /^[[:space:]]*"sim_time_s"[[:space:]]*$/) sim_t=value;
+                if (key ~ /^[[:space:]]*"reset_epoch"[[:space:]]*$/) epoch=value;
+                if (key ~ /^[[:space:]]*"tick_seq"[[:space:]]*$/) tick=value;
+                if (key ~ /^[[:space:]]*"prediction_seq"[[:space:]]*$/) prediction=value;
+            }
+            advance($0);
+            gsub(/[{}[\]]/, "", $0);
             if ($0 ~ /"deadline_misses":/ && misses == "0") {
                 split($0, a, "\"deadline_misses\":"); if (a[2] ~ /^[0-9]+$/) misses = a[2];
             }
@@ -282,69 +314,81 @@ while [ "$ELAPSED" -lt "$TOTAL_SEC" ]; do
             }
         }
         END {
-            printf "%s|%s|%s|%s|%s|%s|%s|%s|%s|%d|%s\n",
-                sim_t, misses, cycles, p50, p99, ood, sim_v, trk_v, mmg_v, restarts, pids;
-        }' "$STATE_TMP")
+            if (sim_t !~ /^[0-9]+([.][0-9]+)?([eE][-+]?[0-9]+)?$/ || epoch !~ /^[0-9]+$/ ||
+                tick !~ /^[0-9]+$/ || prediction !~ /^[0-9]+$/) exit 2;
+            printf "%s|%s|%s|%s|%s|%s|%s|%s|%s|%d|%s|%s|%s|%s\n",
+                sim_t, misses, cycles, p50, p99, ood, sim_v, trk_v, mmg_v, restarts, pids, epoch, tick, prediction;
+        }' "$STATE_TMP") || PARSED=""
+        if [ -z "$PARSED" ]; then
+            MISSED_POLLS=$((MISSED_POLLS + 1))
+            log_msg "[WARN] Missing simulator progress fields at T+${ELAPSED}s"
+        else
 
-        IFS='|' read -r SIM_T MISSES CYCLES P50_US P99_US OOD SIM_V TRK_V MMG_V RESTARTS PROC_PIDS <<EOF
+            IFS='|' read -r SIM_T MISSES CYCLES P50_US P99_US OOD SIM_V TRK_V MMG_V RESTARTS PROC_PIDS SIM_EPOCH SIM_TICK PREDICTION_SEQ <<EOF
 $PARSED
 EOF
-        ALL_PIDS="$SUP_PID,$(echo "$PROC_PIDS" | tr ',' ',')"
-        ACTIVE_PIDS="$SUP_PID $(echo "$PROC_PIDS" | tr ',' ' ')"
+            ALL_PIDS="$SUP_PID,$PROC_PIDS"
 
-        MEM_INFO=$(pidin -F "%a %N %d" 2>/dev/null | awk -v plist=",$ALL_PIDS," '
-        function to_kb(s,    n) {
-            n = s;
-            if (s ~ /[Gg]$/) { sub(/[Gg]$/, "", n); return n * 1048576.0; }
-            if (s ~ /[Mm]$/) { sub(/[Mm]$/, "", n); return n * 1024.0; }
-            if (s ~ /[Kk]$/) { sub(/[Kk]$/, "", n); return n + 0.0; }
-            return n / 1024.0;
-        }
-        {
-            pid = $1;
-            if (index(plist, "," pid ",") > 0 && $2 ~ /^nereus_/) {
-                if (!(pid in seen)) {
-                    seen[pid] = 1;
-                    cnt++;
-                    total_kb += to_kb($3);
+            MEM_INFO=$(pidin -F "%a %N %d" 2>/dev/null | awk -v plist=",$ALL_PIDS," '
+            function to_kb(s,    n) {
+                n = s;
+                if (s ~ /[Gg]$/) { sub(/[Gg]$/, "", n); return n * 1048576.0; }
+                if (s ~ /[Mm]$/) { sub(/[Mm]$/, "", n); return n * 1024.0; }
+                if (s ~ /[Kk]$/) { sub(/[Kk]$/, "", n); return n + 0.0; }
+                return n / 1024.0;
+            }
+            {
+                pid = $1;
+                if (index(plist, "," pid ",") > 0 && $2 ~ /^nereus_/) {
+                    if (!(pid in seen)) {
+                        seen[pid] = 1;
+                        cnt++;
+                        total_kb += to_kb($3);
+                    }
                 }
             }
-        }
-        END {
-            printf "%d|%.2f", cnt, total_kb / 1024.0;
-        }')
-        IFS='|' read -r PROC_CNT MEM_MB <<EOF
+            END {
+                printf "%d|%.2f", cnt, total_kb / 1024.0;
+            }')
+            IFS='|' read -r PROC_CNT MEM_MB <<EOF
 $MEM_INFO
 EOF
-        FREE_KB=$(df -k "$ROOT_DIR" 2>/dev/null | awk 'NR==2{print $4}')
-        [ -z "$FREE_KB" ] && FREE_KB=0
+            FREE_KB=$(df -k "$ROOT_DIR" 2>/dev/null | awk 'NR==2{print $4}')
+            [ -z "$FREE_KB" ] && FREE_KB=0
 
-        SAMPLES=$((SAMPLES + 1))
-        LAST_MISSES=$MISSES
-        LAST_CYCLES=$CYCLES
-        LAST_RESTARTS=$RESTARTS
-        [ "$PROC_CNT" -lt 6 ] && PROC_COUNT_OK=0
+            SAMPLES=$((SAMPLES + 1))
+            LAST_MISSES=$MISSES
+            LAST_CYCLES=$CYCLES
+            LAST_RESTARTS=$RESTARTS
+            [ "$PROC_CNT" -lt 6 ] && PROC_COUNT_OK=0
 
-        if [ -z "$START_MEM_MB" ]; then
-            START_MEM_MB=$MEM_MB
-            MIN_MEM_MB=$MEM_MB
-        fi
-        END_MEM_MB=$MEM_MB
-        MAX_MEM_MB=$(awk -v a="$MAX_MEM_MB" -v b="$MEM_MB" 'BEGIN { printf "%.2f", (b>a?b:a) }')
-        MAX_P99_US=$(awk -v a="$MAX_P99_US" -v b="$P99_US" 'BEGIN { printf "%.2f", (b>a?b:a) }')
+            if [ -z "$START_MEM_MB" ]; then
+                START_MEM_MB=$MEM_MB
+                MIN_MEM_MB=$MEM_MB
+            fi
+            END_MEM_MB=$MEM_MB
+            MAX_MEM_MB=$(awk -v a="$MAX_MEM_MB" -v b="$MEM_MB" 'BEGIN { printf "%.2f", (b>a?b:a) }')
+            MAX_P99_US=$(awk -v a="$MAX_P99_US" -v b="$P99_US" 'BEGIN { printf "%.2f", (b>a?b:a) }')
 
-        STALLED=$(awk -v cur="$SIM_T" -v prev="$LAST_SIM_T" 'BEGIN { print (prev != "-1" && cur <= prev) ? 1 : 0 }')
-        if [ "$STALLED" -eq 1 ]; then
-            STALL_COUNT=$((STALL_COUNT + 1))
-        fi
-        LAST_SIM_T=$SIM_T
+            STALLED=$(awk -v cur="$SIM_T" -v prev="$LAST_SIM_T" -v epoch="$SIM_EPOCH" -v last="$LAST_SIM_EPOCH" \
+                -v tick="$SIM_TICK" -v old_tick="$LAST_TICK" -v seq="$PREDICTION_SEQ" -v old_seq="$LAST_PREDICTION" '
+                BEGIN { print (epoch < last || (epoch == last && (cur <= prev || tick <= old_tick || seq <= old_seq))) ? 1 : 0 }')
+            if [ "$STALLED" -eq 1 ]; then
+                STALL_COUNT=$((STALL_COUNT + 1))
+            fi
+            LAST_SIM_T=$SIM_T
+            LAST_SIM_EPOCH=$SIM_EPOCH
+            LAST_TICK=$SIM_TICK
+            LAST_PREDICTION=$PREDICTION_SEQ
 
-        printf "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n" \
-            "$ELAPSED" "$SIM_T" "$PROC_CNT" "$RESTARTS" "$CYCLES" "$MISSES" \
-            "$P50_US" "$P99_US" "$OOD" "$SIM_V" "$TRK_V" "$MMG_V" "$MEM_MB" "$FREE_KB" >> "$CSV_FILE"
+            printf "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n" \
+                "$ELAPSED" "$SIM_T" "$PROC_CNT" "$RESTARTS" "$CYCLES" "$MISSES" \
+                "$P50_US" "$P99_US" "$OOD" "$SIM_V" "$TRK_V" "$MMG_V" "$MEM_MB" "$FREE_KB" \
+                "$SIM_EPOCH" "$SIM_TICK" "$PREDICTION_SEQ" >> "$CSV_FILE"
 
-        if [ $((SAMPLES % 12)) -eq 1 ]; then
-            log_msg "[SAMPLE] T+${ELAPSED}s sim=${SIM_T}s procs=${PROC_CNT}/6 cycles=${CYCLES} misses=${MISSES} p99=${P99_US}us ood=${OOD} simV=${SIM_V} trkV=${TRK_V} mmg=${MMG_V} mem=${MEM_MB}MB"
+            if [ $((SAMPLES % 12)) -eq 1 ]; then
+                log_msg "[SAMPLE] T+${ELAPSED}s sim=${SIM_T}s procs=${PROC_CNT}/6 cycles=${CYCLES} misses=${MISSES} p99=${P99_US}us ood=${OOD} simV=${SIM_V} trkV=${TRK_V} mmg=${MMG_V} mem=${MEM_MB}MB"
+            fi
         fi
     else
         MISSED_POLLS=$((MISSED_POLLS + 1))
@@ -365,6 +409,10 @@ fi
 if [ "$MODE" != "stress" ] && { [ "$LAST_MISSES" -gt 0 ] || [ "$LAST_RESTARTS" -gt 0 ]; }; then
     VERDICT="FAIL"
 fi
+EVIDENCE_STATUS="COMPLETE"
+if [ "$FAILED_COMMANDS" -gt 0 ] || [ "$MISSED_POLLS" -gt 0 ] || [ "$STALL_COUNT" -gt 0 ]; then
+    EVIDENCE_STATUS="INCOMPLETE"
+fi
 
 cat > "$JSON_FILE" <<EOF
 {
@@ -380,14 +428,17 @@ cat > "$JSON_FILE" <<EOF
   "deadline_misses": $LAST_MISSES,
   "max_p99_us": $MAX_P99_US,
   "process_restarts": $LAST_RESTARTS,
-  "injected_fault_windows": $INJECTED_FAULTS,
+  "scheduled_fault_windows": $INJECTED_FAULTS,
+  "acknowledged_commands": $CONFIRMED_COMMANDS,
+  "failed_commands": $FAILED_COMMANDS,
   "start_data_mem_mb": ${START_MEM_MB:-0.0},
   "end_data_mem_mb": ${END_MEM_MB:-0.0},
   "max_data_mem_mb": $MAX_MEM_MB,
   "data_mem_growth_mb": $MEM_GROWTH_MB,
-  "verdict": "$VERDICT"
+  "verdict": "$VERDICT",
+  "evidence_status": "$EVIDENCE_STATUS"
 }
 EOF
 
 log_msg "[SUMMARY] verdict=$VERDICT samples=$SAMPLES cycles=$LAST_CYCLES misses=$LAST_MISSES restarts=$LAST_RESTARTS max_p99_us=$MAX_P99_US mem_start=${START_MEM_MB:-0}MB mem_end=${END_MEM_MB:-0}MB growth=${MEM_GROWTH_MB}MB"
-[ "$VERDICT" = "PASS" ]
+[ "$VERDICT" = "PASS" ] && [ "$EVIDENCE_STATUS" = "COMPLETE" ]

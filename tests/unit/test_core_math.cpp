@@ -3,6 +3,7 @@
 #include "nereus_rt/dynamics.hpp"
 #include "nereus_rt/estimation.hpp"
 #include "nereus_rt/inference.hpp"
+#include "nereus_rt/ipc.hpp"
 #include "nereus_rt/prediction.hpp"
 #include "nereus_rt/scheduler.hpp"
 #include "nereus_rt/telemetry.hpp"
@@ -12,6 +13,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -29,6 +31,78 @@
 using namespace nereus_rt;
 
 namespace {
+
+void test_publication_and_neural_reply_validation() {
+    uint64_t generation = 0;
+    std::array<int, 2> slot{1, 2}, observed{};
+    uint64_t reported = 42;
+    assert(!ipc::read_snapshot(generation, slot, observed, &reported));
+    assert(reported == 42);
+    ipc::publish_snapshot(generation, slot, std::array{3, 4});
+    assert(ipc::read_snapshot(generation, slot, observed, &reported));
+    assert(reported == 2 && observed == (std::array{3, 4}));
+    generation = 3;  // A stopped writer left a partial update.
+    slot[0] = 9;
+    assert(!ipc::read_snapshot(generation, slot, observed));
+    ipc::publish_snapshot(generation, slot, std::array{7, 8});
+    assert(ipc::read_snapshot(generation, slot, observed, &reported));
+    assert(reported == 4 && observed == (std::array{7, 8}));
+    assert(!live_timestamp_is_fresh(0, 7));
+    assert(!live_timestamp_is_fresh(8, 7));
+    assert(live_timestamp_is_fresh(7, 7));
+    assert(live_timestamp_is_fresh(7, 7 + kLiveDataMaxAgeNs));
+    assert(!live_timestamp_is_fresh(7, 8 + kLiveDataMaxAgeNs));
+
+    ipc::WireHeader header;
+    header.msg_type = static_cast<uint16_t>(ipc::MsgType::NEURAL_INFER_RESP);
+    header.seq = 20;
+    auto response = std::make_unique<ipc::NeuralInferResponse>();
+    header.payload_bytes = sizeof(*response);
+    response->seq = header.seq;
+    response->ok = 1;
+    assert(ipc::valid_neural_reply(header, *response, 20));
+    assert(!ipc::valid_neural_reply(header, *response, 21));
+    ++header.seq;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    --header.seq;
+    ++response->seq;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    --response->seq;
+    --header.payload_bytes;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    ++header.payload_bytes;
+    header.msg_type = static_cast<uint16_t>(ipc::MsgType::PONG);
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    header.msg_type = static_cast<uint16_t>(ipc::MsgType::NEURAL_INFER_RESP);
+    response->ok = 2;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    response->ok = 1;
+    response->ood_gate = -0.01;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    response->ood_gate = 1.01;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    response->ood_gate = nan;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    response->ood_gate = 1.0;
+    response->ood_dk = nan;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    response->ood_dk = 0.0;
+    for (double* entry : {&response->a5_relax_traj.back(), &response->a5_traj.back(),
+                          &response->b3_weights.back(), &response->het_cov.back()}) {
+        *entry = nan;
+        assert(!ipc::valid_neural_reply(header, *response, 20));
+        *entry = 0.0;
+    }
+    response->e4_op_traj.back() = nan;
+    response->c4_fc4.back() = nan;
+    assert(ipc::valid_neural_reply(header, *response, 20));
+    response->e4_op_used = 1;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+    response->e4_op_used = 0;
+    response->c4_used = 1;
+    assert(!ipc::valid_neural_reply(header, *response, 20));
+}
 
 void test_angle_wrapping_and_se2() {
     assert(std::abs(wrap_pi(3.0 * kPi) - (-kPi)) < 1e-12 || std::abs(wrap_pi(3.0 * kPi) - kPi) < 1e-12);
@@ -341,6 +415,42 @@ void test_route_planning_and_open_loop_independence() {
     assert(std::abs(gen3.latest_route_progress().cross_track_error_m) < 25.0);
 }
 
+void test_live_history_time_grid() {
+    const auto sample = [](double t) {
+        CausalSample s;
+        s.time_s = t;
+        s.u = 6.0 + 0.4 * t;
+        s.east = 6.0 * t + 0.2 * t * t;
+        s.psi = wrap_pi(3.05 + 0.10 * t);
+        s.ctrl[1] = 18.0 + 2.0 * t;
+        s.wind_valid = true;
+        s.wind_en = {3.0 + 0.3 * t, -2.0 + 0.2 * t};
+        return s;
+    };
+    auto ring = std::make_unique<CausalHistoryRing>();
+    for (double t : {0.0, 0.94, 1.91}) ring->push(sample(t));
+    const auto vessel = VesselParams::default_open_patrol();
+    auto window = std::make_unique<NeuralInputWindow>();
+    for (double t : {2.409, 2.411, 2.809, 2.811, 3.0, 3.1}) {
+        const auto live = sample(t);
+        ring->push(live);
+        assert(ring->build_window(vessel, {}, *window, &live));
+        for (int ago : {0, 1, 2, 3, 119}) {
+            const auto row = (119 - ago) * 13;
+            const auto expected = sample(std::max(t - ago, 0.0));
+            assert(std::abs(window->hist_seq[row] - expected.u / 10.0) < 1e-6);
+            const auto wind_body = earth_to_body_vel(expected.wind_en, expected.psi);
+            assert(std::abs(window->hist_seq[row + 10] - wind_body[0] / 15.0) < 1e-6);
+            assert(std::abs(window->hist_seq[row + 11] - wind_body[1] / 15.0) < 1e-6);
+        }
+        assert(std::abs(window->hist_seq[119 * 13 + 4] - 0.2) < 1e-6);
+        // A weighted fit to these observations has slope 0.4 for any positive
+        // support, including when a partial row first enters the fit.
+        const double expected_u = live.u + 0.2 * 0.4 * std::exp(-0.1 / 30.0);
+        assert(std::abs(window->nu_kin[0] - expected_u) < 1e-10);
+    }
+}
+
 void test_prediction_continuity_and_cached_shift() {
     VesselParams vp = VesselParams::default_darus_patrol();
     DisturbanceObserverEKF ekf(vp);
@@ -605,6 +715,7 @@ void test_straight_line_symmetry_and_disturbance_curvature() {
 }  // namespace
 
 int main() {
+    test_publication_and_neural_reply_validation();
     test_angle_wrapping_and_se2();
     test_mmg_and_imex_stability();
     test_ekf_gnss_denial_and_radar_recovery();
@@ -614,8 +725,9 @@ int main() {
     test_straight_cruise_and_turning_circle_physics();
     test_target_tracker_and_dense_fleet();
     test_route_planning_and_open_loop_independence();
+    test_live_history_time_grid();
     test_prediction_continuity_and_cached_shift();
     test_straight_line_symmetry_and_disturbance_curvature();
-    std::cout << "ALL UNIT TESTS PASSED (11 suites)\n";
+    std::cout << "ALL UNIT TESTS PASSED (13 suites)\n";
     return 0;
 }
