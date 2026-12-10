@@ -1,0 +1,18 @@
+{
+  "replays": {
+    "calibration-fit-windows.csv.gz": {
+      "uncompressed_sha256": "bae0740ce90b2657ba355a1c250ef70efe23bcc9421a33ccab05597fd69a23af",
+      "compressed_sha256": "6427e05a74ec8dc69a3e5cc5d62f82275eddecb3488b96d412effe23b13cd6c1"
+    },
+    "calibration-evaluation-windows.csv.gz": {
+      "uncompressed_sha256": "96ab10ada51c5d5f942ab20e154fda00665630a50d60a92badd5a5c967aefb18",
+      "compressed_sha256": "b7e9727e2aaeb9ce48d611fc24457595208545912ccce382039e42e40f84fc3f"
+    }
+  },
+  "datasets": {
+    "cal.bin": "b6430a1b0e8283fd11663b46b9729022c314e24fd8ecdeb3c0ab7fa9cb4127d9",
+    "test.bin": "61e6a89428c56ad7032631db8b6663046a34d045a14fc51e359826621a95a06b",
+    "ood_test.bin": "a6b4796bf323f5c385c74376ef07456d27c4be6da80c08e3899989383ef83697"
+  },
+  "phase1_generator_sha256": "1b934bc90bbdad42a9d0d660d0e7d4201e00e79358516f8d4c15d19f44bc1a2f"
+}

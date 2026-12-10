@@ -1,0 +1,124 @@
+{
+  "frozen_runtime": {
+    "hash": "4ea766d8fe3414e281ef19401d07f9ed5e2ef7e9e990d2efa9bd0a490e955306",
+    "files": 69,
+    "models": {
+      "models/griffith_manifest.json": "80af32f47f12a1f77d0dcffc7dd026c600d12f5fdba0edf2c45dabc4ba12d27e",
+      "models/griffith_runtime_config.json": "aec467f5dc3b4bc1aa8c423dbaaf16f093912d537dae2bb05653a611b12a16d8",
+      "models/nereus_griffith.nrtw": "8857983ff9edd643420e06672d5c0c96ea60422760a958bba1c8643ca3cacec8",
+      "models/nereus_open_baseline.nrtw": "9ddb40ba0cd61503d3a8929d053d09d3f41a27989fb0bd53afb24da446c8ee13",
+      "models/open_baseline_manifest.json": "923ef19cf9c3a26dfc9c0cc60e6f0793e6bddd184acbc85d35ca0ca414d35163",
+      "models/open_runtime_config.json": "01c96daef25a240e9fbbfed45fe9a709b7167badd050891f56a73ed9762f582a"
+    }
+  },
+  "phase1_differential": {
+    "cases": 1000000,
+    "shards": 8,
+    "failures": 0
+  },
+  "phase1_replay": [
+    {
+      "seed": 20261210,
+      "scenarios": 1000000,
+      "ticks": 12000000,
+      "failed_assertions": 0
+    },
+    {
+      "seed": 20261211,
+      "scenarios": 1000000,
+      "ticks": 100000000,
+      "failed_assertions": 0
+    }
+  ],
+  "phase1_abstract_model": {
+    "states": 8064,
+    "transitions": 76608,
+    "boundary": 0
+  },
+  "phase2_reset": [
+    [
+      "windows-reset-100",
+      100,
+      7.365737285107763
+    ],
+    [
+      "wsl-reset-100",
+      100,
+      8.671652481720198
+    ],
+    [
+      "windows-reset-gateway-12",
+      12,
+      5.565104569386433
+    ],
+    [
+      "wsl-reset-gateway-12",
+      12,
+      6.099719930790189
+    ]
+  ],
+  "phase2_latency_periodic": {
+    "e2e_p99_ms": 106.205684,
+    "worker_misses": 0
+  },
+  "phase2_latency_publication": {
+    "e2e_p99_ms": 34.7334159,
+    "worker_misses": 0
+  },
+  "phase2_calibration": {
+    "original": 0.6087344028520499,
+    "horizon": 0.7370766488413547
+  },
+  "phase3_host_ctest": {
+    "windows_pass": 10,
+    "wsl_pass": 10
+  },
+  "phase3_overtaking": {
+    "wall": [
+      5,
+      4
+    ],
+    "800": [
+      5,
+      5
+    ],
+    "1200": [
+      5,
+      0
+    ]
+  },
+  "phase1_griffith_rows_verified": 8,
+  "mutation_receipts": {
+    "phase1": [
+      15,
+      15
+    ],
+    "phase2_initial": [
+      43,
+      48
+    ],
+    "phase2_retested_survivors": [
+      5,
+      5
+    ]
+  },
+  "phase1_coverage_sources_verified": 5,
+  "phase3_native_gate_counts": {
+    "native_regression": [
+      9,
+      10
+    ],
+    "native_resets": [
+      96,
+      100
+    ],
+    "native_fault_scenarios": [
+      13,
+      13
+    ],
+    "isolated_nominal_timing_gate_passed": true,
+    "cross_platform_parity_fields": 3328,
+    "deterministic_replay_ticks": 2000000
+  },
+  "phase3_native_source_hashes_verified": 27
+}

@@ -1,0 +1,88 @@
+[1/1] Re-running CMake...
+-- Configuring done (0.1s)
+-- Generating done (0.2s)
+-- Build files have been written to: /tmp/nereus-validation-asan
+[1/63] Building CXX object CMakeFiles/nereus_rt_fault_tests.dir/tests/fault_injection/test_fault_recovery.cpp.o
+[2/63] Building CXX object CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.o
+[3/63] Building CXX object CMakeFiles/nereus_rt_parity_tests.dir/tests/parity/test_parity.cpp.o
+[4/63] Building CXX object CMakeFiles/nereus_rt_colreg_tests.dir/tests/colreg/test_colreg_suite.cpp.o
+[5/63] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.o
+[6/63] Building CXX object CMakeFiles/nereus_validation_ipc.dir/validation/ipc_probe.cpp.o
+[7/63] Building CXX object CMakeFiles/nereus_validation_prediction.dir/validation/prediction_eval.cpp.o
+[8/63] Building CXX object CMakeFiles/nereus_validation_dataset.dir/tools/training/n3_data_gen.cpp.o
+[9/63] Building CXX object CMakeFiles/nereus_validation_replay.dir/validation/replay.cpp.o
+[10/63] Building CXX object CMakeFiles/nereus_validation_numerical.dir/validation/numerical.cpp.o
+[11/63] Building CXX object CMakeFiles/nereus_rt_helmfish_bench.dir/benchmarks/helmfish_bench.cpp.o
+[12/63] Building CXX object CMakeFiles/nereus_rt_bench.dir/benchmarks/bench_main.cpp.o
+[13/63] Building CXX object CMakeFiles/nereus_rt_cli.dir/src/services/nereus_rt_cli.cpp.o
+[14/63] Building CXX object CMakeFiles/nereus_supervisor.dir/src/supervisor/http_gateway.cpp.o
+[15/63] Building CXX object CMakeFiles/nereus_supervisor.dir/src/services/nereus_supervisor_main.cpp.o
+[16/63] Building CXX object CMakeFiles/nereus_collision.dir/src/services/nereus_collision_main.cpp.o
+[17/63] Building CXX object CMakeFiles/nereus_predictor.dir/src/services/nereus_predictor_main.cpp.o
+[18/63] Building CXX object CMakeFiles/nereus_neural.dir/src/services/nereus_neural_main.cpp.o
+[19/63] Building CXX object CMakeFiles/nereus_estimator.dir/src/services/nereus_estimator_main.cpp.o
+[20/63] Building CXX object CMakeFiles/nereus_telemetry.dir/src/services/nereus_telemetry_main.cpp.o
+[21/63] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_process_mgr.cpp.o
+[22/63] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_clock_sched.cpp.o
+[23/63] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_ipc.cpp.o
+[24/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.o
+[25/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.o
+[26/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.o
+[27/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.o
+[28/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.o
+[29/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.o
+[30/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.o
+[31/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.o
+[32/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.o
+[33/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.o
+[34/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.o
+[35/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.o
+[36/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.o
+[37/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.o
+[38/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.o
+[39/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.o
+[40/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.o
+[41/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.o
+[42/63] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.o
+[43/63] Linking CXX static library libnereus_rt_core.a
+[44/63] Linking CXX executable nereus_validation_prediction
+[45/63] Linking CXX executable nereus_validation_numerical
+[46/63] Linking CXX static library libnereus_rt_platform.a
+[47/63] Linking CXX executable nereus_rt_fault_tests
+[48/63] Linking CXX executable nereus_rt_integration_tests
+[49/63] Linking CXX executable nereus_rt_parity_tests
+[50/63] Linking CXX executable nereus_rt_colreg_tests
+[51/63] Linking CXX executable nereus_rt_unit_tests
+[52/63] Linking CXX executable nereus_validation_ipc
+[53/63] Linking CXX executable nereus_validation_dataset
+[54/63] Linking CXX executable nereus_validation_replay
+[55/63] Linking CXX executable nereus_rt_helmfish_bench
+[56/63] Linking CXX executable nereus_rt_bench
+[57/63] Linking CXX executable nereus_rt_cli
+[58/63] Linking CXX executable nereus_collision
+[59/63] Linking CXX executable nereus_predictor
+[60/63] Linking CXX executable nereus_neural
+[61/63] Linking CXX executable nereus_estimator
+[62/63] Linking CXX executable nereus_telemetry
+<REPOSITORY>/src/supervisor/http_gateway.cpp: In member function 'std::string nereus_rt::SupervisorContext::build_state_json()':
+<REPOSITORY>/src/supervisor/http_gateway.cpp:240:13: note: variable tracking size limit exceeded with '-fvar-tracking-assignments', retrying without
+  240 | std::string SupervisorContext::build_state_json() {
+      |             ^~~~~~~~~~~~~~~~~
+[63/63] Linking CXX executable nereus_supervisor
+Test project /tmp/nereus-validation-asan
+    Start 1: unit_core_math
+1/5 Test #1: unit_core_math ...................   Passed    1.89 sec
+    Start 3: parity_open_baseline
+2/5 Test #3: parity_open_baseline .............   Passed    0.29 sec
+    Start 4: parity_griffith
+3/5 Test #4: parity_griffith ..................   Passed    0.62 sec
+    Start 7: validation_numerical_smoke
+4/5 Test #7: validation_numerical_smoke .......   Passed    0.03 sec
+    Start 8: validation_replay_smoke
+5/5 Test #8: validation_replay_smoke ..........   Passed    0.07 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =   2.90 sec
+seed=20261210 start=0 count=20000
+{"seed":20261210,"start":0,"differential_cases":20000,"property_evaluations":20000,"failed_assertions":0}

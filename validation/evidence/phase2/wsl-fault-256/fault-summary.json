@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "case": "cascade-0",
+      "new_pid": {
+        "neural": true,
+        "predictor": true
+      },
+      "authority_and_staleness": true,
+      "detection_ms": 3102.94412199994,
+      "recovery_ms": 109.83033299999079,
+      "pass_": true
+    },
+    {
+      "case": "cascade-1",
+      "new_pid": {
+        "neural": true,
+        "predictor": true
+      },
+      "authority_and_staleness": true,
+      "detection_ms": 3130.222828000001,
+      "recovery_ms": 201.6254080000408,
+      "pass_": true
+    },
+    {
+      "case": "cascade-2",
+      "new_pid": {
+        "neural": true,
+        "predictor": true
+      },
+      "authority_and_staleness": true,
+      "detection_ms": 3043.9622589999544,
+      "recovery_ms": 198.93766799998502,
+      "pass_": true
+    },
+    {
+      "case": "neural-suspended",
+      "authority_and_staleness": true,
+      "watchdog_replaced_worker": false,
+      "detection_ms": 108.44218199997613,
+      "recovery_after_resume_ms": 195.74982599999657,
+      "prediction_progress": true,
+      "pass_": true
+    }
+  ],
+  "detection_ms": {
+    "samples": 4,
+    "min": 108.44218199997613,
+    "max": 3130.222828000001,
+    "mean": 2346.3928477499676,
+    "stddev": 1292.457497787694,
+    "p50": 3073.453190499947,
+    "p90": 3122.0392161999825,
+    "p95": 3126.1310220999917,
+    "p99": 3129.404466819999,
+    "p999": 3130.1409918820004
+  }
+}

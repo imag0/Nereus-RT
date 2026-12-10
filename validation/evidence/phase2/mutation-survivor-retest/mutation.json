@@ -1,0 +1,95 @@
+{
+  "generated": 5,
+  "valid": 5,
+  "killed": 5,
+  "survived": 0,
+  "equivalent_identified": 0,
+  "invalid": 0,
+  "timed_out": 0,
+  "score": 1.0,
+  "by_source": {
+    "src/estimation/ekf_do.cpp": {
+      "killed": 2
+    },
+    "src/prediction/trajectory_engine.cpp": {
+      "killed": 3
+    }
+  },
+  "mutants": [
+    {
+      "name": "ignore_receipt_expiration",
+      "file": "src/estimation/ekf_do.cpp",
+      "original": "now_s - obs.receipt_s <= ttl_s && ",
+      "mutated": "",
+      "classification": "killed",
+      "exit_codes": [
+        1
+      ],
+      "first_counterexamples": [
+        [
+          "checks_passed=60 checks_failed=5"
+        ]
+      ]
+    },
+    {
+      "name": "ignore_acquisition_expiration",
+      "file": "src/estimation/ekf_do.cpp",
+      "original": " && now_s - obs.acquisition_s <= ttl_s * 2.0",
+      "mutated": "",
+      "classification": "killed",
+      "exit_codes": [
+        1
+      ],
+      "first_counterexamples": [
+        [
+          "checks_passed=60 checks_failed=5"
+        ]
+      ]
+    },
+    {
+      "name": "reverse_history_heading_interpolation",
+      "file": "src/prediction/trajectory_engine.cpp",
+      "original": "older.psi + alpha *",
+      "mutated": "older.psi - alpha *",
+      "classification": "killed",
+      "exit_codes": [
+        3221226505
+      ],
+      "first_counterexamples": [
+        [
+          "CHECK FAILED at line 443: std::abs(window->hist_seq[row + 10] - wind_body[0] / 15.0) < 1e-6"
+        ]
+      ]
+    },
+    {
+      "name": "use_newer_history_wind_discretely",
+      "file": "src/prediction/trajectory_engine.cpp",
+      "original": "std::lerp(older.wind_en[i], newer.wind_en[i], alpha)",
+      "mutated": "newer.wind_en[i]",
+      "classification": "killed",
+      "exit_codes": [
+        3221226505
+      ],
+      "first_counterexamples": [
+        [
+          "CHECK FAILED at line 443: std::abs(window->hist_seq[row + 10] - wind_body[0] / 15.0) < 1e-6"
+        ]
+      ]
+    },
+    {
+      "name": "drop_fractional_motion_support",
+      "file": "src/prediction/trajectory_engine.cpp",
+      "original": "clamp_val(history_s + 1.0 - lag, 0.0, 1.0)",
+      "mutated": "std::floor(clamp_val(history_s + 1.0 - lag, 0.0, 1.0))",
+      "classification": "killed",
+      "exit_codes": [
+        3221226505
+      ],
+      "first_counterexamples": [
+        [
+          "CHECK FAILED at line 461: std::abs(window->nu_kin[0] - expected_u) < 1e-10"
+        ]
+      ]
+    }
+  ]
+}

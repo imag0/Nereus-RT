@@ -1,0 +1,51 @@
+Test project /tmp/nereus-validation-asan
+      Start  1: unit_core_math
+ 1/10 Test  #1: unit_core_math ........................   Passed    1.82 sec
+      Start  2: colreg_and_navigation
+ 2/10 Test  #2: colreg_and_navigation .................Subprocess aborted***Exception:  18.73 sec
+COLREG multi-encounter 12-vessel evaluation PASSED: 238.007 us/cycle, enc_osc=0, risk_osc=0
+Experimental avoidance port_approach feasibility & separation PASSED (min_dist=223.148 m, reversals=3, replans=3, switches=2, state=RECOVER)
+Traffic behavior presets PASSED (coop_max=51.3817 deg, non_coop=(0,0) deg, delayed_min=-25.3105 deg)
+Procedural maritime world, 8 presets, rolling infinite horizon (despawns=69), & swarm PASSED
+Strategic planner NO-ACTION, 180s multi-vessel convergence & perf PASSED (min_dist=151.269 m, reversals=3, replans=10, max_search_us=22639.1 us)
+Phase 6 causal continuity & independence PASSED (has_neural=1, tier4=1, min_ood_gate=0.504075, mean_rmse=1.03912 m, max_rmse=7.61482 m, inflections=0)
+Phase 7 Shadow Clone Jutsu 10,000-vessel multi-fidelity PASSED (sim=10000, tracked=256, mmg=64, bg_markers=512, mean_50hz_step=1.32852 ms)
+HELMFISH 256v diag: mean=43.8757 ms, max=45.8204 ms, search_us=45775.4, budget_us=16000, infeasible=1, term=SEARCH_BUDGET_EXHAUSTED
+COLREG CHECK FAILED at line 1096: mean_256_ms < 30.0
+
+      Start  3: parity_open_baseline
+ 3/10 Test  #3: parity_open_baseline ..................   Passed    0.26 sec
+      Start  4: parity_griffith
+ 4/10 Test  #4: parity_griffith .......................   Passed    0.54 sec
+      Start  5: integration_multiprocess
+ 5/10 Test  #5: integration_multiprocess ..............***Failed   14.04 sec
+Spawning: /tmp/nereus-validation-asan/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+Pipeline not ready: tick=351 own_valid=1 tier=3 ood_gate=1 val_bits=16 rej=0 d=[465.063,5051.25,3944.09] risks=6 tele_cyc=355 est_cyc=355 neu_cyc=51 pred_cyc=71 col_cyc=69
+CHECK FAILED at line 110: pipeline_ready
+libgcov profiling error:/tmp/nereus-validation-asan/CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_ipc.cpp.gcda:overwriting an existing profile data with a different checksum
+libgcov profiling error:/tmp/nereus-validation-asan/CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.gcda:overwriting an existing profile data with a different checksum
+libgcov profiling error:/tmp/nereus-validation-asan/CMakeFiles/nereus_supervisor.dir/src/supervisor/http_gateway.cpp.gcda:overwriting an existing profile data with a different checksum
+libgcov profiling error:/tmp/nereus-validation-asan/CMakeFiles/nereus_supervisor.dir/src/services/nereus_supervisor_main.cpp.gcda:overwriting an existing profile data with a different checksum
+
+      Start  6: fault_injection_recovery
+ 6/10 Test  #6: fault_injection_recovery ..............***Failed   12.04 sec
+CHECK FAILED at line 73: hybrid_ok
+
+      Start  7: validation_numerical_smoke
+ 7/10 Test  #7: validation_numerical_smoke ............   Passed    0.03 sec
+      Start  8: validation_replay_smoke
+ 8/10 Test  #8: validation_replay_smoke ...............   Passed    0.06 sec
+      Start  9: validation_sensor_smoke
+ 9/10 Test  #9: validation_sensor_smoke ...............   Passed    0.01 sec
+      Start 10: validation_navigation_deterministic
+10/10 Test #10: validation_navigation_deterministic ...   Passed   10.34 sec
+
+70% tests passed, 3 tests failed out of 10
+
+Total Test time (real) =  57.89 sec
+
+The following tests FAILED:
+	  2 - colreg_and_navigation (Subprocess aborted)
+	  5 - integration_multiprocess (Failed)
+	  6 - fault_injection_recovery (Failed)
+Errors while running CTest

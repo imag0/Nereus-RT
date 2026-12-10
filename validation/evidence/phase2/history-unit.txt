@@ -1,0 +1,9 @@
+  [continuity] mean_rmse=1.05166 m, max_rmse=5.46014 m
+  [open_sea @15s] lat15_120=1.398 m
+  [open_sea @35s] lat_v4=-0.299177 m, dh_v4=0.122601 deg
+  [mixed_maritime @15s] lat15_120=39.0162 m
+  [mixed_maritime @35s] lat_v4=-2.81811 m, dh_v4=0.790803 deg
+  [dist_curv sign=1] r=0.443854 deg/s, d0[2]=157298 N*m, lat_120=89.4676 m
+  [dist_curv sign=-1] r=-0.443854 deg/s, d0[2]=-157298 N*m, lat_120=-89.4676 m
+  [curvature_regression] straight-line equilibrium, port/starboard symmetry & disturbance curvature PASSED (has_neural=1)
+ALL UNIT TESTS PASSED (12 suites)

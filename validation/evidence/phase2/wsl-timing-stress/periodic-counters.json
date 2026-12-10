@@ -1,0 +1,32 @@
+{
+  "nereus_telemetry": {
+    "cycles": 1502,
+    "deadline_misses": 0,
+    "same_pid": true,
+    "one_core_cpu_pct": 0.4327129061644652
+  },
+  "nereus_estimator": {
+    "cycles": 1502,
+    "deadline_misses": 0,
+    "same_pid": true,
+    "one_core_cpu_pct": 0.36614168983147055
+  },
+  "nereus_neural": {
+    "cycles": 300,
+    "deadline_misses": 0,
+    "same_pid": true,
+    "one_core_cpu_pct": 5.625267780138048
+  },
+  "nereus_predictor": {
+    "cycles": 300,
+    "deadline_misses": 0,
+    "same_pid": true,
+    "one_core_cpu_pct": 1.2315675021604011
+  },
+  "nereus_collision": {
+    "cycles": 301,
+    "deadline_misses": 0,
+    "same_pid": true,
+    "one_core_cpu_pct": 0.9319970286619251
+  }
+}

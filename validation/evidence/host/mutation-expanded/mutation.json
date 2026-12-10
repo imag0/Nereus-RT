@@ -1,0 +1,332 @@
+{
+  "generated": 15,
+  "valid": 15,
+  "killed": 15,
+  "survived": 0,
+  "equivalent_identified": 0,
+  "invalid": 0,
+  "score": 1.0,
+  "mutants": [
+    {
+      "name": "wrap_reverse",
+      "file": "src/dynamics/se2_physics.cpp",
+      "original": "if (r < 0.0) r +=",
+      "mutated": "if (r > 0.0) r +=",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=-4.7144504981493007 reference=1.5687348090303042 case=0 contract=angle polar reference",
+          "case=0 contract=wrapped range",
+          "actual=5.8388817482441233 reference=-0.44430355893548146 case=4 contract=angle polar reference",
+          "case=4 contract=wrapped range"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "angle_half_period",
+      "file": "src/dynamics/se2_physics.cpp",
+      "original": "std::fmod(x + kPi, 2.0 * kPi)",
+      "mutated": "std::fmod(x + kPi, kPi)",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=-0.49917083106014104 reference=2.642421822529649 case=8 contract=angle polar reference",
+          "actual=-0.27382303860334645 reference=2.867769614986424 case=12 contract=angle polar reference",
+          "actual=-0.68694522877589748 reference=2.4546474248138939 case=16 contract=angle polar reference",
+          "actual=0.92545515102864329 reference=-2.2161375025611196 case=20 contract=angle polar reference"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "omit_sway_east",
+      "file": "src/dynamics/se2_physics.cpp",
+      "original": "nu_uv[0] * s + nu_uv[1] * c",
+      "mutated": "nu_uv[0] * s",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=5.723188161962562 reference=7.9168969778446963 case=0 contract=frame east",
+          "actual=-7090.4141108657068 reference=-7088.2204020498248 case=0 contract=constant-velocity east",
+          "actual=-7010.289476598231 reference=-6977.3838443599989 case=0 contract=constant-velocity east",
+          "actual=-6924.4416541687924 reference=-6858.6303896923291 case=0 contract=constant-velocity east"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "reverse_body_sway",
+      "file": "src/dynamics/se2_physics.cpp",
+      "original": "vel_en[0] * c - vel_en[1] * s",
+      "mutated": "-vel_en[0] * c + vel_en[1] * s",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=2.7485823829160911 reference=-2.748582382916092 case=0 contract=roundtrip sway",
+          "actual=2.051174507153398 reference=-2.0511745071533976 case=4 contract=roundtrip sway",
+          "actual=-4.5436560635131489 reference=4.5436560635131489 case=8 contract=roundtrip sway",
+          "actual=0.10550287624598376 reference=-0.10550287624598376 case=12 contract=roundtrip sway"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "reverse_midpoint_turn",
+      "file": "src/dynamics/se2_physics.cpp",
+      "original": "double theta = r_b * dt;",
+      "mutated": "double theta = -r_b * dt;",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=-52.285966340029844 reference=-54.40242604042497 case=1 contract=SE2 east quadrature",
+          "actual=48.669973166102608 reference=46.292165698052898 case=1 contract=SE2 north quadrature",
+          "actual=-1.0775101526740329 reference=-1.1666450182053107 case=1 contract=SE2 heading",
+          "actual=-13.390879241464916 reference=104.66088579196888 case=5 contract=SE2 east quadrature"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "use_left_endpoint",
+      "file": "src/dynamics/se2_physics.cpp",
+      "original": "0.5 * (nu_prev[0] + nu_next[0])",
+      "mutated": "nu_prev[0]",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=14.021830327987852 reference=-54.40242604042497 case=1 contract=SE2 east quadrature",
+          "actual=15.206120054694214 reference=46.292165698052898 case=1 contract=SE2 north quadrature",
+          "actual=14.021830327987852 reference=-54.40242604042497 case=1 contract=constant twist composition east",
+          "actual=15.206120054694214 reference=46.29216569805277 case=1 contract=constant twist composition north"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "halve_solve_component",
+      "file": "src/dynamics/se2_physics.cpp",
+      "original": "return {y0 * s0, y1 * s1, y2 * s2};",
+      "mutated": "return {y0 * s0, 0.5 * y1 * s1, y2 * s2};",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "case=2 contract=SPD backward residual",
+          "actual=1.4587625233522925 reference=2.9175250467045855 case=2 contract=SPD manufactured solution",
+          "case=2 contract=SPD backward residual",
+          "case=2 contract=SPD backward residual"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "reverse_cpa_projection",
+      "file": "src/collision/risk_engine.cpp",
+      "original": "double tcpa = -(de0",
+      "mutated": "double tcpa = +(de0",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=120 reference=3.2233737942950305e-10 case=7 contract=continuous TCPA",
+          "actual=3322.572838436281 reference=2939.6251183419977 case=7 contract=continuous CPA",
+          "actual=0 reference=119.99999999967767 case=11 contract=continuous TCPA",
+          "actual=2299.4536691579565 reference=2067.8960332576744 case=11 contract=continuous CPA"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "halve_cpa_horizon",
+      "file": "src/collision/risk_engine.cpp",
+      "original": "clamp_val(tcpa, 0.0, static_cast<double>(kHorizonSteps))",
+      "mutated": "clamp_val(tcpa, 0.0, static_cast<double>(kHorizonSteps) / 2.0)",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=60 reference=119.99999999967767 case=11 contract=continuous TCPA",
+          "actual=2177.4116733043052 reference=2067.8960332576744 case=11 contract=continuous CPA",
+          "actual=60 reference=119.99999999967767 case=23 contract=continuous TCPA",
+          "actual=1972.5695687363127 reference=1431.5421027587599 case=23 contract=continuous CPA"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "invert_closest_sample",
+      "file": "src/collision/risk_engine.cpp",
+      "original": "if (dist < best_dist)",
+      "mutated": "if (dist > best_dist)",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=3322.5728384362815 reference=2939.6251183411023 case=7 contract=grid CPA without trajectories",
+          "case=7 contract=CPA bounds",
+          "actual=2299.4536691579565 reference=2067.8960332571237 case=11 contract=grid CPA without trajectories",
+          "actual=2128.7747647187439 reference=139.74906268698851 case=15 contract=grid CPA without trajectories"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "invert_intrusion_probability",
+      "file": "src/collision/risk_engine.cpp",
+      "original": "normal_cdf((dom_r - dist) / los_std)",
+      "mutated": "normal_cdf((dist - dom_r) / los_std)",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=1 reference=0 case=3 contract=isotropic risk probability",
+          "actual=1 reference=0 case=7 contract=isotropic risk probability",
+          "actual=1 reference=0 case=11 contract=isotropic risk probability",
+          "actual=1 reference=0.17334671046484407 case=15 contract=isotropic risk probability"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "reverse_cv_east",
+      "file": "src/prediction/trajectory_engine.cpp",
+      "original": "win.x0[0] + win.ve0_fd * t",
+      "mutated": "win.x0[0] - win.ve0_fd * t",
+      "classification": "killed",
+      "exit_codes": [
+        1,
+        0
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096",
+          "actual=-7104.0541960055143 reference=-7088.2204020498248 case=0 contract=constant-velocity east",
+          "actual=-7214.8907536953402 reference=-6977.3838443599989 case=0 contract=constant-velocity east",
+          "actual=-7333.64420836301 reference=-6858.6303896923291 case=0 contract=constant-velocity east",
+          "actual=-7571.1511176983513 reference=-6621.1234803569878 case=0 contract=constant-velocity east"
+        ],
+        []
+      ]
+    },
+    {
+      "name": "remove_risk_escalation",
+      "file": "src/scheduler/risk_adaptive_scheduler.cpp",
+      "original": "if (raw_v > eff_v)",
+      "mutated": "if (raw_v < eff_v)",
+      "classification": "killed",
+      "exit_codes": [
+        0,
+        1
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096"
+        ],
+        [
+          "episode=32,cycle=5,contract=immediate escalation",
+          "episode=32,cycle=6,contract=immediate escalation",
+          "episode=32,cycle=7,contract=immediate escalation",
+          "episode=32,cycle=8,contract=immediate escalation",
+          "episode=32,cycle=9,contract=immediate escalation"
+        ]
+      ]
+    },
+    {
+      "name": "drop_urgent_refresh",
+      "file": "src/scheduler/risk_adaptive_scheduler.cpp",
+      "original": "|| period_due || starvation_due",
+      "mutated": "|| (period_due && starvation_due)",
+      "classification": "killed",
+      "exit_codes": [
+        0,
+        1
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096"
+        ],
+        [
+          "episode=0,cycle=1,contract=critical contacts refresh every cycle",
+          "episode=0,cycle=2,contract=critical contacts refresh every cycle",
+          "episode=0,cycle=3,contract=critical contacts refresh every cycle",
+          "episode=0,cycle=4,contract=critical contacts refresh every cycle",
+          "episode=0,cycle=5,contract=critical contacts refresh every cycle"
+        ]
+      ]
+    },
+    {
+      "name": "target_covariance_sign",
+      "file": "src/prediction/trajectory_engine.cpp",
+      "original": "res.cov_xy[s * 4 + 0] = var;",
+      "mutated": "res.cov_xy[s * 4 + 0] = -var;",
+      "classification": "killed",
+      "exit_codes": [
+        0,
+        1
+      ],
+      "first_counterexamples": [
+        [
+          "seed=20261210 start=0 count=4096"
+        ],
+        [
+          "episode=0,cycle=0,contract=target identity, finite trajectory and PSD covariance",
+          "episode=0,cycle=1,contract=target identity, finite trajectory and PSD covariance",
+          "episode=0,cycle=2,contract=target identity, finite trajectory and PSD covariance",
+          "episode=0,cycle=3,contract=target identity, finite trajectory and PSD covariance",
+          "episode=0,cycle=4,contract=target identity, finite trajectory and PSD covariance"
+        ]
+      ]
+    }
+  ]
+}

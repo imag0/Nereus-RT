@@ -1,0 +1,1 @@
+Overtaking lifecycle separation=223.057 recover=1 clear=1 monitor=1 final_xte=1.86992 final_heading_error=0.31494 switches=0

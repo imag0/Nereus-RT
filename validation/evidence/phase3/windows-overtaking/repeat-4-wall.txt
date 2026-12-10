@@ -1,0 +1,1 @@
+Overtaking lifecycle separation=202.904 recover=1 clear=1 monitor=1 final_xte=1.99735 final_heading_error=0.341479 switches=2

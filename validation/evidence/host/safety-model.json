@@ -1,0 +1,90 @@
+[
+  {
+    "depth_limit": 3,
+    "max_reached_depth": 3,
+    "unique_states": 124,
+    "transitions_checked": 335,
+    "boundary_unknown_states": 205,
+    "action_counts": {
+      "clock": 37,
+      "neural_exit": 29,
+      "predictor_exit": 30,
+      "prediction_completed": 29,
+      "toggle_neural_request": 37,
+      "toggle_observation_quality": 37,
+      "toggle_ood": 37,
+      "toggle_simulation_authority": 37,
+      "reset": 37,
+      "neural_start_or_ready": 9,
+      "predictor_start_or_ready": 8,
+      "candidate_completed": 8
+    },
+    "counterexamples": []
+  },
+  {
+    "depth_limit": 6,
+    "max_reached_depth": 6,
+    "unique_states": 1455,
+    "transitions_checked": 6885,
+    "boundary_unknown_states": 1076,
+    "action_counts": {
+      "clock": 739,
+      "neural_exit": 512,
+      "predictor_exit": 527,
+      "prediction_completed": 439,
+      "toggle_neural_request": 739,
+      "toggle_observation_quality": 739,
+      "toggle_ood": 739,
+      "toggle_simulation_authority": 739,
+      "reset": 739,
+      "neural_start_or_ready": 323,
+      "predictor_start_or_ready": 300,
+      "candidate_completed": 350
+    },
+    "counterexamples": []
+  },
+  {
+    "depth_limit": 12,
+    "max_reached_depth": 12,
+    "unique_states": 7806,
+    "transitions_checked": 69733,
+    "boundary_unknown_states": 189,
+    "action_counts": {
+      "clock": 7353,
+      "neural_exit": 4854,
+      "predictor_exit": 4855,
+      "prediction_completed": 2631,
+      "toggle_neural_request": 7353,
+      "toggle_observation_quality": 7353,
+      "toggle_ood": 7353,
+      "toggle_simulation_authority": 7353,
+      "reset": 7353,
+      "neural_start_or_ready": 4729,
+      "predictor_start_or_ready": 4722,
+      "candidate_completed": 3824
+    },
+    "counterexamples": []
+  },
+  {
+    "depth_limit": 24,
+    "max_reached_depth": 16,
+    "unique_states": 8064,
+    "transitions_checked": 76608,
+    "boundary_unknown_states": 0,
+    "action_counts": {
+      "clock": 8064,
+      "neural_exit": 5376,
+      "predictor_exit": 5376,
+      "prediction_completed": 2688,
+      "toggle_neural_request": 8064,
+      "toggle_observation_quality": 8064,
+      "toggle_ood": 8064,
+      "toggle_simulation_authority": 8064,
+      "reset": 8064,
+      "neural_start_or_ready": 5376,
+      "predictor_start_or_ready": 5376,
+      "candidate_completed": 4032
+    },
+    "counterexamples": []
+  }
+]

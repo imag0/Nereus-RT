@@ -1,0 +1,24 @@
+{
+  "cases": 1024,
+  "fields": 3328,
+  "maxima_abs": {
+    "family_0_column_1": 3.552713678800501e-15,
+    "family_0_column_2": 3.552713678800501e-15,
+    "family_0_column_3": 0,
+    "family_1_column_1": 2.842170943040401e-14,
+    "family_1_column_2": 1.4210854715202004e-14,
+    "family_1_column_3": 0,
+    "family_2_column_1": 0,
+    "family_2_column_2": 0,
+    "family_2_column_3": 0,
+    "family_3_column_1": 4.547473508864641e-13,
+    "family_3_column_2": 5.329070518200751e-15,
+    "family_3_column_3": 4.547473508864641e-13,
+    "family_3_column_4": 1.1102230246251565e-16
+  },
+  "tolerance": {
+    "abs": 3e-08,
+    "rel": 1e-10
+  },
+  "failures": []
+}

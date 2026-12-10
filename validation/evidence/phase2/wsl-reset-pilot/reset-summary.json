@@ -1,0 +1,50 @@
+{
+  "completed": 4,
+  "passed": 2,
+  "epochs": [
+    {
+      "event": "epoch_result",
+      "epoch": 2,
+      "cpu_stress": false,
+      "distinct_frames": 50,
+      "tier4_frames": 30,
+      "maximum_tier4_rmse_m": 11.88241,
+      "pass_": false,
+      "trace_tier4_frames": 30,
+      "trace_peak_m": 11.88241000193087
+    },
+    {
+      "event": "epoch_result",
+      "epoch": 3,
+      "cpu_stress": false,
+      "distinct_frames": 50,
+      "tier4_frames": 30,
+      "maximum_tier4_rmse_m": 5.689492971,
+      "pass_": true,
+      "trace_tier4_frames": 30,
+      "trace_peak_m": 5.689492970955392
+    },
+    {
+      "event": "epoch_result",
+      "epoch": 4,
+      "cpu_stress": true,
+      "distinct_frames": 50,
+      "tier4_frames": 30,
+      "maximum_tier4_rmse_m": 25.10579151,
+      "pass_": false,
+      "trace_tier4_frames": 30,
+      "trace_peak_m": 25.105791508938207
+    },
+    {
+      "event": "epoch_result",
+      "epoch": 5,
+      "cpu_stress": true,
+      "distinct_frames": 50,
+      "tier4_frames": 30,
+      "maximum_tier4_rmse_m": 5.550724401,
+      "pass_": true,
+      "trace_tier4_frames": 31,
+      "trace_peak_m": 5.550724401032745
+    }
+  ]
+}

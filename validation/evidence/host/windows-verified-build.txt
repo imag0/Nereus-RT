@@ -1,0 +1,6 @@
+[1/6] Building CXX object CMakeFiles/nereus_validation_numerical.dir/validation/numerical.cpp.obj
+[2/6] Building CXX object CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.obj
+[3/6] Building CXX object CMakeFiles/nereus_collision.dir/src/services/nereus_collision_main.cpp.obj
+[4/6] Linking CXX executable nereus_validation_numerical.exe
+[5/6] Linking CXX executable nereus_rt_integration_tests.exe
+[6/6] Linking CXX executable nereus_collision.exe

@@ -1,0 +1,69 @@
+-- Configuring done (0.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/nereus-validation-release
+[1/26] Building CXX object CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.o
+[2/26] Building CXX object CMakeFiles/nereus_validation_sensor.dir/validation/sensor_faults.cpp.o
+[3/26] Building CXX object CMakeFiles/nereus_validation_numerical.dir/validation/numerical.cpp.o
+[4/26] Building CXX object CMakeFiles/nereus_collision.dir/src/services/nereus_collision_main.cpp.o
+[5/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.o
+[6/26] Linking CXX static library libnereus_rt_core.a
+[7/26] Linking CXX executable nereus_rt_fault_tests
+[8/26] Linking CXX executable nereus_rt_integration_tests
+[9/26] Linking CXX executable nereus_rt_parity_tests
+[10/26] Linking CXX executable nereus_rt_colreg_tests
+[11/26] Linking CXX executable nereus_rt_unit_tests
+[12/26] Linking CXX executable nereus_validation_sensor
+[13/26] Linking CXX executable nereus_validation_ipc
+[14/26] Linking CXX executable nereus_validation_prediction
+[15/26] Linking CXX executable nereus_validation_dataset
+[16/26] Linking CXX executable nereus_validation_replay
+[17/26] Linking CXX executable nereus_validation_numerical
+[18/26] Linking CXX executable nereus_rt_helmfish_bench
+[19/26] Linking CXX executable nereus_rt_bench
+[20/26] Linking CXX executable nereus_rt_cli
+[21/26] Linking CXX executable nereus_supervisor
+[22/26] Linking CXX executable nereus_collision
+[23/26] Linking CXX executable nereus_predictor
+[24/26] Linking CXX executable nereus_neural
+[25/26] Linking CXX executable nereus_estimator
+[26/26] Linking CXX executable nereus_telemetry
+Test project /tmp/nereus-validation-release
+    Start 1: unit_core_math
+1/9 Test #1: unit_core_math ...................   Passed    0.62 sec
+    Start 2: colreg_and_navigation
+2/9 Test #2: colreg_and_navigation ............Subprocess aborted***Exception:   4.55 sec
+COLREG multi-encounter 12-vessel evaluation PASSED: 125.522 us/cycle, enc_osc=0, risk_osc=0
+Experimental avoidance port_approach feasibility & separation PASSED (min_dist=225.755 m, reversals=3, replans=4, switches=2, state=EXECUTE)
+Traffic behavior presets PASSED (coop_max=51.3817 deg, non_coop=(0,0) deg, delayed_min=-25.3105 deg)
+Procedural maritime world, 8 presets, rolling infinite horizon (despawns=69), & swarm PASSED
+Strategic planner NO-ACTION, 180s multi-vessel convergence & perf PASSED (min_dist=165.377 m, reversals=3, replans=11, max_search_us=13103.7 us)
+COLREG CHECK FAILED at line 698: !abs_a && gate_a > 0.50
+
+    Start 3: parity_open_baseline
+3/9 Test #3: parity_open_baseline .............   Passed    0.16 sec
+    Start 4: parity_griffith
+4/9 Test #4: parity_griffith ..................   Passed    0.26 sec
+    Start 5: integration_multiprocess
+5/9 Test #5: integration_multiprocess .........***Failed   14.03 sec
+Spawning: /tmp/nereus-validation-release/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+Integration 6-process Epoch 1 PASSED on linux_x86_64_posix_ipc tick=137 ood_gate=0.976401 rej=0 cont_rmse=1.41299 m route_pct=0.277395% targets=6 top_cpa=21.3378 m p99_us=9699.38 us
+Epoch 2 continuity: rmse_m=29.2839 overall_rmse_m=29.2839 tick=118 prediction_seq=52 estimate_time_s=2.36 executed_model=GRIFFITH_B3_Causal_C4_TCN
+CHECK FAILED at line 217: pred_snap->continuity_rmse_m < 10.0
+
+    Start 6: fault_injection_recovery
+6/9 Test #6: fault_injection_recovery .........   Passed    5.79 sec
+    Start 7: validation_numerical_smoke
+7/9 Test #7: validation_numerical_smoke .......   Passed    0.01 sec
+    Start 8: validation_replay_smoke
+8/9 Test #8: validation_replay_smoke ..........   Passed    0.02 sec
+    Start 9: validation_sensor_smoke
+9/9 Test #9: validation_sensor_smoke ..........   Passed    0.00 sec
+
+78% tests passed, 2 tests failed out of 9
+
+Total Test time (real) =  25.46 sec
+
+The following tests FAILED:
+	  2 - colreg_and_navigation (Subprocess aborted)
+	  5 - integration_multiprocess (Failed)
+Errors while running CTest

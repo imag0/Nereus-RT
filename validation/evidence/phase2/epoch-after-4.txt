@@ -1,0 +1,3 @@
+Spawning: /tmp/nereus-validation-release/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+Integration 6-process Epoch 1 PASSED on linux_x86_64_posix_ipc tick=126 ood_gate=0.97715 rej=0 cont_rmse=1.44926 m route_pct=0.256978% targets=6 top_cpa=22.3872 m p99_us=7162.3 us
+Integration Epoch 2 scenario-reset + experimental PASSED: epoch=2 tick=117 tier=4 ood_gate=0.930853 cont_rmse=1.70162 m

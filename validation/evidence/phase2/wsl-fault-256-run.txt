@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "<REPOSITORY>/validation/phase2_observations.py", line 83, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "<REPOSITORY>/validation/phase2_observations.py", line 73, in main
+    result = {"timing": timing(args.directory)}
+                        ~~~~~~^^^^^^^^^^^^^^^^
+  File "<REPOSITORY>/validation/phase2_observations.py", line 19, in timing
+    rows = load_csv(path)
+  File "<REPOSITORY>/validation/phase2_observations.py", line 13, in load_csv
+    return [{key: int(value) for key, value in row.items()} for row in csv.DictReader(file)]
+                  ~~~^^^^^^^
+ValueError: invalid literal for int() with base 10: 'seq'

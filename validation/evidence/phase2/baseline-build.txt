@@ -1,0 +1,36 @@
+[1/1] Re-running CMake...
+-- Configuring done (0.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/nereus-validation-release
+[1/4] Building CXX object CMakeFiles/nereus_rt_colreg_tests.dir/tests/colreg/test_colreg_suite.cpp.o
+[2/4] Building CXX object CMakeFiles/nereus_predictor.dir/src/services/nereus_predictor_main.cpp.o
+<REPOSITORY>/src/services/nereus_predictor_main.cpp: In function 'int main(int, char**)':
+<REPOSITORY>/src/services/nereus_predictor_main.cpp:443:1: warning: the frame size of 104720 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  443 | }
+      | ^
+[3/4] Linking CXX executable nereus_predictor
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_procedural_world_reproducibility_and_rolling_horizon()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:482:1: warning: the frame size of 307264 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  482 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_phase6_causal_continuity_and_independence()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:745:1: warning: the frame size of 132832 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  745 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::benchmark_colreg_vs_naive_port_approach()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:270:1: warning: the frame size of 93248 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  270 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_helmfish_multistep_corridor_entrapment_and_counterfactual()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:1087:1: warning: the frame size of 129152 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+ 1087 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_strategic_no_action_blunder_recovery_and_perf()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:545:1: warning: the frame size of 121504 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  545 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_port_approach_experimental_avoidance_feasible()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:329:1: warning: the frame size of 99488 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  329 | }
+      | ^
+[4/4] Linking CXX executable nereus_rt_colreg_tests

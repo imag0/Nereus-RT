@@ -1,0 +1,13 @@
+COLREG multi-encounter 12-vessel evaluation PASSED: 105.757 us/cycle, enc_osc=0, risk_osc=0
+Experimental avoidance port_approach feasibility & separation PASSED (min_dist=225.755 m, reversals=3, replans=4, switches=2, state=EXECUTE)
+Traffic behavior presets PASSED (coop_max=51.3817 deg, non_coop=(0,0) deg, delayed_min=-25.3105 deg)
+Procedural maritime world, 8 presets, rolling infinite horizon (despawns=69), & swarm PASSED
+Strategic planner NO-ACTION, 180s multi-vessel convergence & perf PASSED (min_dist=165.377 m, reversals=3, replans=11, max_search_us=5176.2 us)
+Phase 6 causal continuity & independence PASSED (has_neural=1, tier4=1, min_ood_gate=0.818023, mean_rmse=1.25714 m, max_rmse=18.4822 m, inflections=0)
+Phase 7 Shadow Clone Jutsu 10,000-vessel multi-fidelity PASSED (sim=10000, tracked=256, mmg=64, bg_markers=512, mean_50hz_step=0.34964 ms)
+HELMFISH 256v diag: mean=20.9719 ms, max=22.9684 ms, search_us=22530.4, budget_us=16000, infeasible=1, term=SEARCH_BUDGET_EXHAUSTED
+HELMFISH multi-step, corridor, entrapment & counterfactual validation PASSED (corr_deg=12, two_stage_sep=171.753m, 256v_mean=20.9719 ms, 256v_max=22.9684 ms)
+Heading reference semantics & planner/evaluator/controller parity PASSED (cpa=191.117 m, terminal_los_xte=0.00013573 m)
+Route recovery lifecycle, blocking deferral, narrow-channel shoals & stale snapshot rejection PASSED
+Anytime incumbent-challenger, worker pool parity & display isolation PASSED (min_sep=207.357 m, max_ang=53 deg)
+ALL COLREG 1972 & ROUTE-RECOVERY VALIDATION TESTS PASSED

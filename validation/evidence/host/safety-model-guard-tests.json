@@ -1,0 +1,90 @@
+{
+  "publish_stale": [
+    {
+      "problem": "stale trajectory visible",
+      "events": [
+        "prediction_completed",
+        "clock",
+        "clock",
+        "clock"
+      ],
+      "state": {
+        "neural": 2,
+        "predictor": 2,
+        "age": 3,
+        "last_output": "hybrid",
+        "experimental": false,
+        "candidate": "absent",
+        "candidate_recent": false,
+        "requested_neural": true,
+        "sensor_usable": true,
+        "ood": false
+      }
+    }
+  ],
+  "ignore_neural_availability": [
+    {
+      "problem": "unavailable neural path selected",
+      "events": [
+        "neural_exit",
+        "prediction_completed"
+      ],
+      "state": {
+        "neural": 0,
+        "predictor": 2,
+        "age": 0,
+        "last_output": "hybrid",
+        "experimental": false,
+        "candidate": "absent",
+        "candidate_recent": false,
+        "requested_neural": true,
+        "sensor_usable": true,
+        "ood": false
+      }
+    }
+  ],
+  "allow_old_epoch": [
+    {
+      "problem": "simulation authority or snapshot gate bypassed",
+      "events": [
+        "toggle_simulation_authority",
+        "candidate_completed",
+        "reset"
+      ],
+      "state": {
+        "neural": 2,
+        "predictor": 2,
+        "age": 3,
+        "last_output": "absent",
+        "experimental": true,
+        "candidate": "old",
+        "candidate_recent": true,
+        "requested_neural": true,
+        "sensor_usable": true,
+        "ood": false
+      }
+    }
+  ],
+  "bypass_authority": [
+    {
+      "problem": "simulation authority or snapshot gate bypassed",
+      "events": [
+        "toggle_simulation_authority",
+        "candidate_completed",
+        "toggle_simulation_authority"
+      ],
+      "state": {
+        "neural": 2,
+        "predictor": 2,
+        "age": 3,
+        "last_output": "absent",
+        "experimental": false,
+        "candidate": "current",
+        "candidate_recent": true,
+        "requested_neural": true,
+        "sensor_usable": true,
+        "ood": false
+      }
+    }
+  ]
+}

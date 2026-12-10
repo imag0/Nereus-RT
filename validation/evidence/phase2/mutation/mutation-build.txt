@@ -1,0 +1,420 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: <USER_HOME>/AppData/Local/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin/c++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (0.8s)
+-- Generating done (0.1s)
+-- Build files have been written to: <USER_HOME>/AppData/Local/Temp/nereus-validation-mutants-79anyuu9/build
+[1/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/json.cpp.obj
+[3/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.obj
+[4/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.obj
+[5/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.obj
+[6/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.obj
+[7/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[8/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.obj
+[9/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.obj
+[10/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.obj
+[11/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[12/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.obj
+[13/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.obj
+[14/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[15/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[16/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.obj
+[17/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.obj
+[18/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.obj
+[19/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[20/33] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.obj
+[21/33] Linking CXX static library libnereus_rt_core.a
+[22/33] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[23/33] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[24/33] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[25/33] Linking CXX static library libnereus_rt_platform.a
+[26/33] Building CXX object CMakeFiles/nereus_validation_numerical.dir/validation/numerical.cpp.obj
+[27/33] Building CXX object CMakeFiles/nereus_validation_sensor.dir/validation/sensor_faults.cpp.obj
+[28/33] Linking CXX executable nereus_validation_numerical.exe
+[29/33] Building CXX object CMakeFiles/nereus_validation_replay.dir/validation/replay.cpp.obj
+[30/33] Linking CXX executable nereus_validation_sensor.exe
+[31/33] Linking CXX executable nereus_validation_replay.exe
+[32/33] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[33/33] Linking CXX executable nereus_rt_unit_tests.exe
+
+wrap_reverse
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_replay.exe
+[4/4] Linking CXX executable nereus_validation_numerical.exe
+
+angle_half_period
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+omit_sway_east
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+reverse_body_sway
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+reverse_midpoint_turn
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+use_left_endpoint
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+halve_solve_component
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+reverse_cpa_projection
+[1/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[2/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[3/5] Linking CXX static library libnereus_rt_core.a
+[4/5] Linking CXX executable nereus_validation_numerical.exe
+[5/5] Linking CXX executable nereus_validation_replay.exe
+
+halve_cpa_horizon
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+invert_closest_sample
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+invert_intrusion_probability
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+reverse_cv_east
+[1/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[2/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[3/5] Linking CXX static library libnereus_rt_core.a
+[4/5] Linking CXX executable nereus_validation_numerical.exe
+[5/5] Linking CXX executable nereus_validation_replay.exe
+
+remove_risk_escalation
+[1/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[2/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[3/5] Linking CXX static library libnereus_rt_core.a
+[4/5] Linking CXX executable nereus_validation_numerical.exe
+[5/5] Linking CXX executable nereus_validation_replay.exe
+
+drop_urgent_refresh
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[2/4] Linking CXX static library libnereus_rt_core.a
+[3/4] Linking CXX executable nereus_validation_numerical.exe
+[4/4] Linking CXX executable nereus_validation_replay.exe
+
+target_covariance_sign
+[1/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[2/5] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[3/5] Linking CXX static library libnereus_rt_core.a
+[4/5] Linking CXX executable nereus_validation_numerical.exe
+[5/5] Linking CXX executable nereus_validation_replay.exe
+
+accept_missing
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[2/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[3/4] Linking CXX static library libnereus_rt_core.a
+[4/4] Linking CXX executable nereus_validation_sensor.exe
+
+accept_invalid_flag
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+accept_nonfinite_acquisition
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+accept_nonfinite_receipt
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+accept_reordered_acquisition
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+accept_future_receipt
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+ignore_receipt_expiration
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+ignore_acquisition_expiration
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+accept_nonfinite_measurement
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+accept_nonfinite_variance
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+accept_negative_variance
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+ignore_terminal_sensor_dimension
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_validation_sensor.exe
+
+ignore_wire_message_type
+[1/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/4] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[3/4] Linking CXX static library libnereus_rt_core.a
+[4/4] Linking CXX executable nereus_rt_unit_tests.exe
+
+ignore_wire_header_seq
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+ignore_wire_response_seq
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+ignore_wire_payload_size
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+allow_undefined_neural_status
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+accept_negative_ood_gate
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+accept_ood_gate_above_one
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+accept_nonfinite_ood_distance
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+skip_relaxed_trajectory_validation
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+skip_primary_trajectory_validation
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+skip_blend_weight_validation
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+skip_covariance_validation
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+skip_plan_response_validation
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+skip_steering_response_validation
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+treat_zero_generation_as_published
+[1/8] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/8] Linking CXX static library libnereus_rt_core.a
+[3/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[4/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[5/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[6/8] Linking CXX static library libnereus_rt_platform.a
+[7/8] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[8/8] Linking CXX executable nereus_rt_unit_tests.exe
+
+treat_odd_generation_as_published
+[1/8] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/8] Linking CXX static library libnereus_rt_core.a
+[3/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[4/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[5/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[6/8] Linking CXX static library libnereus_rt_platform.a
+[7/8] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[8/8] Linking CXX executable nereus_rt_unit_tests.exe
+
+leave_replacement_publication_odd
+[1/8] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[2/8] Linking CXX static library libnereus_rt_core.a
+[3/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[4/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[5/8] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[6/8] Linking CXX static library libnereus_rt_platform.a
+[7/8] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[8/8] Linking CXX executable nereus_rt_unit_tests.exe
+
+treat_missing_timestamp_as_fresh
+[1/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.obj
+[2/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[3/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.obj
+[4/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.obj
+[5/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.obj
+[6/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[7/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.obj
+[8/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.obj
+[9/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[10/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.obj
+[11/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.obj
+[12/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.obj
+[13/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[14/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[15/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.obj
+[16/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.obj
+[17/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.obj
+[18/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[19/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.obj
+[20/26] Linking CXX static library libnereus_rt_core.a
+[21/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[22/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[23/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[24/26] Linking CXX static library libnereus_rt_platform.a
+[25/26] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[26/26] Linking CXX executable nereus_rt_unit_tests.exe
+
+treat_deadline_boundary_as_stale
+[1/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.obj
+[2/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[3/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.obj
+[4/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.obj
+[5/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.obj
+[6/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[7/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.obj
+[8/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.obj
+[9/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[10/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.obj
+[11/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.obj
+[12/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.obj
+[13/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[14/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[15/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.obj
+[16/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.obj
+[17/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.obj
+[18/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[19/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.obj
+[20/26] Linking CXX static library libnereus_rt_core.a
+[21/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[22/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[23/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[24/26] Linking CXX static library libnereus_rt_platform.a
+[25/26] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[26/26] Linking CXX executable nereus_rt_unit_tests.exe
+
+treat_expired_timestamp_as_fresh
+[1/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.obj
+[2/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[3/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.obj
+[4/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.obj
+[5/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[6/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.obj
+[7/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.obj
+[8/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.obj
+[9/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[10/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.obj
+[11/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.obj
+[12/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.obj
+[13/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[14/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.obj
+[15/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[16/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.obj
+[17/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.obj
+[18/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[19/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.obj
+[20/26] Linking CXX static library libnereus_rt_core.a
+[21/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[22/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[23/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[24/26] Linking CXX static library libnereus_rt_platform.a
+[25/26] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[26/26] Linking CXX executable nereus_rt_unit_tests.exe
+
+reverse_history_heading_interpolation
+[1/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.obj
+[2/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[3/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.obj
+[4/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.obj
+[5/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[6/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.obj
+[7/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.obj
+[8/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.obj
+[9/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.obj
+[10/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[11/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.obj
+[12/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.obj
+[13/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[14/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[15/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.obj
+[16/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.obj
+[17/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.obj
+[18/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[19/26] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.obj
+[20/26] Linking CXX static library libnereus_rt_core.a
+[21/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[22/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[23/26] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[24/26] Linking CXX static library libnereus_rt_platform.a
+[25/26] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[26/26] Linking CXX executable nereus_rt_unit_tests.exe
+
+use_newer_history_wind_discretely
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe
+
+drop_fractional_motion_support
+[1/3] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[2/3] Linking CXX static library libnereus_rt_core.a
+[3/3] Linking CXX executable nereus_rt_unit_tests.exe

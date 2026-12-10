@@ -1,0 +1,20 @@
+[1/2] Building CXX object CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.o
+[2/2] Linking CXX executable nereus_rt_integration_tests
+Test project /tmp/nereus-validation-release
+    Start 5: integration_multiprocess
+    Test #5: integration_multiprocess .........   Passed    5.29 sec
+    Start 5: integration_multiprocess
+    Test #5: integration_multiprocess .........***Failed   14.02 sec
+Spawning: /tmp/nereus-validation-release/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+Integration 6-process Epoch 1 PASSED on linux_x86_64_posix_ipc tick=137 ood_gate=0.976401 rej=0 cont_rmse=1.41299 m route_pct=0.277395% targets=6 top_cpa=21.3378 m p99_us=7923.34 us
+Epoch 2 continuity: rmse_m=29.4295 overall_rmse_m=29.4295 tick=118 prediction_seq=52 estimate_time_s=2.36 executed_model=GRIFFITH_B3_Causal_C4_TCN
+CHECK FAILED at line 206: pred_snap->continuity_rmse_m < 10.0
+
+
+0% tests passed, 1 tests failed out of 1
+
+Total Test time (real) =  19.32 sec
+
+The following tests FAILED:
+	  5 - integration_multiprocess (Failed)
+Errors while running CTest

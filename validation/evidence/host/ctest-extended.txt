@@ -1,0 +1,21 @@
+Test project <REPOSITORY>/build/windows-release
+    Start 1: unit_core_math
+1/8 Test #1: unit_core_math ...................   Passed    0.41 sec
+    Start 2: colreg_and_navigation
+2/8 Test #2: colreg_and_navigation ............   Passed    6.16 sec
+    Start 3: parity_open_baseline
+3/8 Test #3: parity_open_baseline .............   Passed    0.04 sec
+    Start 4: parity_griffith
+4/8 Test #4: parity_griffith ..................   Passed    0.08 sec
+    Start 5: integration_multiprocess
+5/8 Test #5: integration_multiprocess .........   Passed   14.10 sec
+    Start 6: fault_injection_recovery
+6/8 Test #6: fault_injection_recovery .........   Passed   12.11 sec
+    Start 7: validation_numerical_smoke
+7/8 Test #7: validation_numerical_smoke .......   Passed    0.02 sec
+    Start 8: validation_replay_smoke
+8/8 Test #8: validation_replay_smoke ..........   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 8
+
+Total Test time (real) =  32.96 sec

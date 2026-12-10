@@ -1,0 +1,5 @@
+navigation,1.0,0
+navigation,0.5,134
+navigation,0.25,0
+navigation,0.1,0
+reset_pilot,1

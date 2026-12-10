@@ -1,0 +1,62 @@
+{
+  "runtime_sha256": "08b70cfc766f1f67b10bd56361ee2ceb60e4087ca6a98534c4a692ee6de476e2",
+  "numerical": {
+    "windows-wsl": {
+      "shared_cases": 1024,
+      "fields": 3328,
+      "within_tolerance": true,
+      "abs_tolerance": 3e-08,
+      "rel_tolerance": 1e-10
+    },
+    "windows-qnx": {
+      "shared_cases": 1024,
+      "fields": 3328,
+      "within_tolerance": true,
+      "abs_tolerance": 3e-08,
+      "rel_tolerance": 1e-10
+    },
+    "wsl-qnx": {
+      "shared_cases": 1024,
+      "fields": 3328,
+      "within_tolerance": true,
+      "abs_tolerance": 3e-08,
+      "rel_tolerance": 1e-10
+    }
+  },
+  "replay_equal": true,
+  "replay": {
+    "seed": 20261211,
+    "start": 0,
+    "scenarios": 20000,
+    "ticks_per_scenario": 100,
+    "ticks": 2000000,
+    "assertions": 18668000,
+    "failed_assertions": 0,
+    "forecast_refreshes": 2388852,
+    "cache_advances": 944748,
+    "shed_decisions": 2250200,
+    "spawned": 5000,
+    "despawned": 5000,
+    "discrete_digest": "89c3ff2aa13dc88c",
+    "family_counts": [
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1666,
+      1666,
+      1666,
+      1666
+    ],
+    "risk_counts_low_to_critical": [
+      82100,
+      506002,
+      964534,
+      1780964
+    ]
+  }
+}

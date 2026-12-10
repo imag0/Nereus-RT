@@ -1,0 +1,25 @@
+File '<REPOSITORY>/src/dynamics/se2_physics.cpp'
+Lines executed:85.67% of 328
+Branches executed:86.27% of 102
+Taken at least once:71.57% of 102
+Calls executed:79.38% of 1198
+File '<REPOSITORY>/src/collision/risk_engine.cpp'
+Lines executed:97.42% of 155
+Branches executed:98.46% of 130
+Taken at least once:83.85% of 130
+Calls executed:96.28% of 565
+File '<REPOSITORY>/src/scheduler/risk_adaptive_scheduler.cpp'
+Lines executed:91.75% of 97
+Branches executed:94.59% of 74
+Taken at least once:81.08% of 74
+Calls executed:86.91% of 275
+File '<REPOSITORY>/src/estimation/ekf_do.cpp'
+Lines executed:90.36% of 550
+Branches executed:90.23% of 532
+Taken at least once:70.30% of 532
+Calls executed:93.05% of 3051
+File '<REPOSITORY>/src/prediction/trajectory_engine.cpp'
+Lines executed:83.45% of 852
+Branches executed:88.92% of 632
+Taken at least once:63.29% of 632
+Calls executed:87.63% of 3727

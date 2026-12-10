@@ -1,0 +1,50 @@
+{
+  "timing": {
+    "p2_7a236e58-neural.csv": {
+      "rows": 0,
+      "full_ensemble": 0,
+      "plan": 0,
+      "request_to_start_us": null,
+      "relax_us": null,
+      "causal_us": null,
+      "covariance_and_blend_us": null,
+      "finish_us": null,
+      "execution_us": null,
+      "reply_call_us": null,
+      "execution_above_30ms": 0,
+      "reply_completed_after_28ms_from_wire_stamp": 0,
+      "reply_failed": 0
+    },
+    "p2_7a236e58-estimator.csv": {
+      "rows": 18,
+      "used_shm": 18,
+      "fresh": 17,
+      "fused": 17,
+      "acquisition_us": {
+        "samples": 18,
+        "min": 5.611,
+        "max": 11.011,
+        "mean": 7.951777777777778,
+        "stddev": 1.3482956136279591,
+        "p50": 7.724,
+        "p90": 10.0763,
+        "p95": 10.62765,
+        "p99": 10.93433,
+        "p999": 11.003333
+      },
+      "execution_us": {
+        "samples": 18,
+        "min": 6.602,
+        "max": 135.976,
+        "mean": 60.9925,
+        "stddev": 41.246056144463346,
+        "p50": 40.5715,
+        "p90": 110.5497,
+        "p95": 120.46774999999997,
+        "p99": 132.87434999999996,
+        "p999": 135.66583500000002
+      },
+      "execution_above_20ms": 0
+    }
+  }
+}

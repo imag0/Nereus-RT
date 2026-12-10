@@ -1,0 +1,33 @@
+-- Configuring done (0.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/nereus-validation-asan
+Test project /tmp/nereus-validation-asan
+    Start 1: unit_core_math
+1/6 Test #1: unit_core_math ...................   Passed    2.01 sec
+    Start 2: parity_open_baseline
+2/6 Test #2: parity_open_baseline .............   Passed    0.31 sec
+    Start 3: parity_griffith
+3/6 Test #3: parity_griffith ..................   Passed    0.69 sec
+    Start 4: integration_multiprocess
+4/6 Test #4: integration_multiprocess .........***Failed   14.08 sec
+Spawning: /tmp/nereus-validation-asan/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+Pipeline not ready: tick=346 own_valid=1 tier=3 ood_gate=1 val_bits=16 rej=0 d=[-178.777,3714.14,6438.71] risks=6 tele_cyc=352 est_cyc=352 neu_cyc=52 pred_cyc=70 col_cyc=70
+CHECK FAILED at line 110: pipeline_ready
+
+    Start 5: fault_injection_recovery
+5/6 Test #5: fault_injection_recovery .........***Failed   12.05 sec
+CHECK FAILED at line 73: hybrid_ok
+
+    Start 6: validation_numerical_smoke
+6/6 Test #6: validation_numerical_smoke .......   Passed    0.02 sec
+
+67% tests passed, 2 tests failed out of 6
+
+Total Test time (real) =  29.17 sec
+
+The following tests FAILED:
+	  4 - integration_multiprocess (Failed)
+	  5 - fault_injection_recovery (Failed)
+Errors while running CTest
+seed=20261210 start=0 count=20000
+{"seed":20261210,"start":0,"differential_cases":20000,"property_evaluations":20000,"failed_assertions":0}

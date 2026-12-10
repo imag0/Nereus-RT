@@ -1,0 +1,4 @@
+Spawning: /tmp/nereus-validation-release/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+Integration 6-process Epoch 1 PASSED on linux_x86_64_posix_ipc tick=136 ood_gate=0.971512 rej=0 cont_rmse=0.705031 m route_pct=0.277395% targets=6 top_cpa=21.4162 m p99_us=7273.03 us
+Epoch 2 continuity: rmse_m=29.008 overall_rmse_m=29.008 tick=117 prediction_seq=52 estimate_time_s=2.34 executed_model=GRIFFITH_B3_Causal_C4_TCN
+CHECK FAILED at line 217: pred_snap->continuity_rmse_m < 10.0

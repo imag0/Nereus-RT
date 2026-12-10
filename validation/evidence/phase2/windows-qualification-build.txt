@@ -1,0 +1,6 @@
+[1/6] Building CXX object CMakeFiles/nereus_validation_timing.dir/validation/live_timing.cpp.obj
+[2/6] Building CXX object CMakeFiles/nereus_validation_sensor.dir/validation/sensor_faults.cpp.obj
+[3/6] Linking CXX executable nereus_validation_sensor.exe
+[4/6] Linking CXX executable nereus_validation_timing.exe
+[5/6] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[6/6] Linking CXX executable nereus_rt_unit_tests.exe

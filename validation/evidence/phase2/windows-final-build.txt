@@ -1,0 +1,4 @@
+[1/4] Building CXX object CMakeFiles/nereus_validation_sensor.dir/validation/sensor_faults.cpp.obj
+[2/4] Linking CXX executable nereus_validation_sensor.exe
+[3/4] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[4/4] Linking CXX executable nereus_rt_unit_tests.exe

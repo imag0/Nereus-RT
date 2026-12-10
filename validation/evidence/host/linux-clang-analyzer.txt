@@ -1,0 +1,7 @@
+src/scheduler/risk_adaptive_scheduler.cpp:82:14: warning: Value stored to 'period' during its initialization is never read [deadcode.DeadStores]
+   82 |     uint32_t period = policy_.low_period_cycles;
+      |              ^~~~~~   ~~~~~~~~~~~~~~~~~~~~~~~~~
+src/scheduler/risk_adaptive_scheduler.cpp:82:14: note: Value stored to 'period' during its initialization is never read
+   82 |     uint32_t period = policy_.low_period_cycles;
+      |              ^~~~~~   ~~~~~~~~~~~~~~~~~~~~~~~~~
+1 warning generated.

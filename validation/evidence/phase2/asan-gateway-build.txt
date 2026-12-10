@@ -1,0 +1,6 @@
+[1/2] Building CXX object CMakeFiles/nereus_supervisor.dir/src/supervisor/http_gateway.cpp.o
+<REPOSITORY>/src/supervisor/http_gateway.cpp: In member function 'std::string nereus_rt::SupervisorContext::build_state_json()':
+<REPOSITORY>/src/supervisor/http_gateway.cpp:274:13: note: variable tracking size limit exceeded with '-fvar-tracking-assignments', retrying without
+  274 | std::string SupervisorContext::build_state_json() {
+      |             ^~~~~~~~~~~~~~~~~
+[2/2] Linking CXX executable nereus_supervisor

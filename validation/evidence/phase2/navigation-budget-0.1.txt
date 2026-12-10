@@ -1,0 +1,1 @@
+Phase 6 causal continuity & independence PASSED (has_neural=1, tier4=1, min_ood_gate=0.712047, mean_rmse=1.0458 m, max_rmse=14.6638 m, inflections=0)

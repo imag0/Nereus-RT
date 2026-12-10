@@ -1,0 +1,22 @@
+[1/6] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.o
+[2/6] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.o
+[3/6] Linking CXX static library libnereus_rt_core.a
+[4/6] Linking CXX executable nereus_rt_integration_tests
+[5/6] Linking CXX executable nereus_predictor
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_latency_histogram()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:220:1: warning: the frame size of 65712 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  220 | }
+      | ^
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_route_planning_and_open_loop_independence()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:342:1: warning: the frame size of 178096 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  342 | }
+      | ^
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_prediction_continuity_and_cached_shift()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:432:1: warning: the frame size of 305648 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  432 | }
+      | ^
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_straight_line_symmetry_and_disturbance_curvature()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:629:1: warning: the frame size of 134240 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  629 | }
+      | ^
+[6/6] Linking CXX executable nereus_rt_unit_tests

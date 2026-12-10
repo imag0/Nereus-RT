@@ -1,0 +1,71 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (3.9s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/nereus-validation-asan
+[1/58] Building CXX object CMakeFiles/nereus_rt_fault_tests.dir/tests/fault_injection/test_fault_recovery.cpp.o
+[2/58] Building CXX object CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.o
+[3/58] Building CXX object CMakeFiles/nereus_rt_parity_tests.dir/tests/parity/test_parity.cpp.o
+[4/58] Building CXX object CMakeFiles/nereus_rt_colreg_tests.dir/tests/colreg/test_colreg_suite.cpp.o
+[5/58] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.o
+[6/58] Building CXX object CMakeFiles/nereus_validation_dataset.dir/tools/training/n3_data_gen.cpp.o
+[7/58] Building CXX object CMakeFiles/nereus_validation_numerical.dir/validation/numerical.cpp.o
+[8/58] Building CXX object CMakeFiles/nereus_rt_helmfish_bench.dir/benchmarks/helmfish_bench.cpp.o
+[9/58] Building CXX object CMakeFiles/nereus_rt_bench.dir/benchmarks/bench_main.cpp.o
+[10/58] Building CXX object CMakeFiles/nereus_rt_cli.dir/src/services/nereus_rt_cli.cpp.o
+[11/58] Building CXX object CMakeFiles/nereus_supervisor.dir/src/supervisor/http_gateway.cpp.o
+[12/58] Building CXX object CMakeFiles/nereus_supervisor.dir/src/services/nereus_supervisor_main.cpp.o
+[13/58] Building CXX object CMakeFiles/nereus_collision.dir/src/services/nereus_collision_main.cpp.o
+[14/58] Building CXX object CMakeFiles/nereus_predictor.dir/src/services/nereus_predictor_main.cpp.o
+[15/58] Building CXX object CMakeFiles/nereus_neural.dir/src/services/nereus_neural_main.cpp.o
+[16/58] Building CXX object CMakeFiles/nereus_estimator.dir/src/services/nereus_estimator_main.cpp.o
+[17/58] Building CXX object CMakeFiles/nereus_telemetry.dir/src/services/nereus_telemetry_main.cpp.o
+[18/58] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_process_mgr.cpp.o
+[19/58] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_clock_sched.cpp.o
+[20/58] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_ipc.cpp.o
+[21/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.o
+[22/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.o
+[23/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.o
+[24/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.o
+[25/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.o
+[26/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.o
+[27/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.o
+[28/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.o
+[29/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.o
+[30/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.o
+[31/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.o
+[32/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.o
+[33/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.o
+[34/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.o
+[35/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.o
+[36/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.o
+[37/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.o
+[38/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.o
+[39/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.o
+[40/58] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/json.cpp.o
+[41/58] Linking CXX static library libnereus_rt_core.a
+[42/58] Linking CXX executable nereus_validation_numerical
+[43/58] Linking CXX static library libnereus_rt_platform.a
+[44/58] Linking CXX executable nereus_rt_fault_tests
+[45/58] Linking CXX executable nereus_rt_integration_tests
+[46/58] Linking CXX executable nereus_rt_parity_tests
+[47/58] Linking CXX executable nereus_rt_colreg_tests
+[48/58] Linking CXX executable nereus_rt_unit_tests
+[49/58] Linking CXX executable nereus_validation_dataset
+[50/58] Linking CXX executable nereus_rt_helmfish_bench
+[51/58] Linking CXX executable nereus_rt_bench
+[52/58] Linking CXX executable nereus_rt_cli
+[53/58] Linking CXX executable nereus_collision
+[54/58] Linking CXX executable nereus_predictor
+[55/58] Linking CXX executable nereus_neural
+[56/58] Linking CXX executable nereus_estimator
+[57/58] Linking CXX executable nereus_telemetry
+<REPOSITORY>/src/supervisor/http_gateway.cpp: In member function 'std::string nereus_rt::SupervisorContext::build_state_json()':
+<REPOSITORY>/src/supervisor/http_gateway.cpp:240:13: note: variable tracking size limit exceeded with '-fvar-tracking-assignments', retrying without
+  240 | std::string SupervisorContext::build_state_json() {
+      |             ^~~~~~~~~~~~~~~~~
+[58/58] Linking CXX executable nereus_supervisor

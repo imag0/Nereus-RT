@@ -1,0 +1,23 @@
+Test project <REPOSITORY>/build/windows-verified
+    Start 1: unit_core_math
+1/9 Test #1: unit_core_math ...................   Passed    0.49 sec
+    Start 2: colreg_and_navigation
+2/9 Test #2: colreg_and_navigation ............   Passed    8.61 sec
+    Start 3: parity_open_baseline
+3/9 Test #3: parity_open_baseline .............   Passed    0.05 sec
+    Start 4: parity_griffith
+4/9 Test #4: parity_griffith ..................   Passed    0.10 sec
+    Start 5: integration_multiprocess
+5/9 Test #5: integration_multiprocess .........   Passed   14.11 sec
+    Start 6: fault_injection_recovery
+6/9 Test #6: fault_injection_recovery .........   Passed   12.10 sec
+    Start 7: validation_numerical_smoke
+7/9 Test #7: validation_numerical_smoke .......   Passed    0.04 sec
+    Start 8: validation_replay_smoke
+8/9 Test #8: validation_replay_smoke ..........   Passed    0.03 sec
+    Start 9: validation_sensor_smoke
+9/9 Test #9: validation_sensor_smoke ..........   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =  35.54 sec

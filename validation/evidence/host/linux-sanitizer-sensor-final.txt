@@ -1,0 +1,34 @@
+-- Configuring done (0.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/nereus-validation-asan
+[1/1] Re-running CMake...
+-- Configuring done (0.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: /tmp/nereus-validation-asan
+[1/8] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.o
+[2/8] Building CXX object CMakeFiles/nereus_validation_sensor.dir/validation/sensor_faults.cpp.o
+[3/8] Linking CXX static library libnereus_rt_core.a
+[4/8] Linking CXX executable nereus_rt_parity_tests
+[5/8] Linking CXX executable nereus_rt_unit_tests
+[6/8] Linking CXX executable nereus_validation_sensor
+[7/8] Linking CXX executable nereus_validation_replay
+[8/8] Linking CXX executable nereus_validation_numerical
+Test project /tmp/nereus-validation-asan
+    Start 1: unit_core_math
+1/6 Test #1: unit_core_math ...................   Passed    1.85 sec
+    Start 3: parity_open_baseline
+2/6 Test #3: parity_open_baseline .............   Passed    0.24 sec
+    Start 4: parity_griffith
+3/6 Test #4: parity_griffith ..................   Passed    0.55 sec
+    Start 7: validation_numerical_smoke
+4/6 Test #7: validation_numerical_smoke .......   Passed    0.03 sec
+    Start 8: validation_replay_smoke
+5/6 Test #8: validation_replay_smoke ..........   Passed    0.10 sec
+    Start 9: validation_sensor_smoke
+6/6 Test #9: validation_sensor_smoke ..........   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Total Test time (real) =   2.79 sec
+seed=20261210 start=0 count=20000
+{"seed":20261210,"start":0,"differential_cases":20000,"property_evaluations":20000,"failed_assertions":0}

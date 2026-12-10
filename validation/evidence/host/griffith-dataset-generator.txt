@@ -1,0 +1,1 @@
+Generated N3 dataset in 10.6197 s (8 threads): total_windows=5984 [train=0, val=0, cal=0, test=3740, ood_test=2244]

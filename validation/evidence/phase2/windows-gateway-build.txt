@@ -1,0 +1,2 @@
+[1/2] Building CXX object CMakeFiles/nereus_supervisor.dir/src/supervisor/http_gateway.cpp.obj
+[2/2] Linking CXX executable nereus_supervisor.exe

@@ -1,0 +1,20 @@
+Test project /tmp/nereus-validation-release
+    Start 2: colreg_and_navigation
+    Test #2: colreg_and_navigation ............   Passed    6.27 sec
+    Start 2: colreg_and_navigation
+1/2 Test #2: colreg_and_navigation ............   Passed    6.35 sec
+    Start 5: integration_multiprocess
+    Test #5: integration_multiprocess .........***Failed   14.02 sec
+Spawning: /tmp/nereus-validation-release/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+Integration 6-process Epoch 1 PASSED on linux_x86_64_posix_ipc tick=137 ood_gate=0.976401 rej=0 cont_rmse=1.41299 m route_pct=0.277395% targets=6 top_cpa=21.3378 m p99_us=6968.03 us
+Epoch 2 continuity: rmse_m=29.2839 overall_rmse_m=29.2839 tick=118 prediction_seq=52 estimate_time_s=2.36 executed_model=GRIFFITH_B3_Causal_C4_TCN
+CHECK FAILED at line 217: pred_snap->continuity_rmse_m < 10.0
+
+
+50% tests passed, 1 tests failed out of 2
+
+Total Test time (real) =  26.65 sec
+
+The following tests FAILED:
+	  5 - integration_multiprocess (Failed)
+Errors while running CTest

@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "shards": 10,
+  "seed": 20261211,
+  "ticks_per_scenario": 100,
+  "requested_scenarios": 1000000,
+  "discrete_digest": "56b368eac5dadb1a",
+  "scenarios": 1000000,
+  "ticks": 100000000,
+  "assertions": 933334000,
+  "failed_assertions": 0,
+  "forecast_refreshes": 119421747,
+  "cache_advances": 47245053,
+  "shed_decisions": 112500000,
+  "spawned": 250000,
+  "despawned": 250000,
+  "wall_s": 878.2425000000001
+}

@@ -1,0 +1,24 @@
+[1/23] Building CXX object CMakeFiles/nereus_validation_sensor.dir/validation/sensor_faults.cpp.obj
+[2/23] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[3/23] Linking CXX static library libnereus_rt_core.a
+[4/23] Linking CXX executable nereus_telemetry.exe
+[5/23] Linking CXX executable nereus_neural.exe
+[6/23] Linking CXX executable nereus_estimator.exe
+[7/23] Linking CXX executable nereus_collision.exe
+[8/23] Linking CXX executable nereus_predictor.exe
+[9/23] Linking CXX executable nereus_rt_cli.exe
+[10/23] Linking CXX executable nereus_rt_bench.exe
+[11/23] Linking CXX executable nereus_supervisor.exe
+[12/23] Linking CXX executable nereus_validation_replay.exe
+FAILED: [code=1] nereus_validation_replay.exe 
+C:\WINDOWS\system32\cmd.exe /C "cd . && <USER_HOME>\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\c++.exe -O3 -DNDEBUG -static-libgcc -static-libstdc++ -static CMakeFiles/nereus_validation_replay.dir/validation/replay.cpp.obj -o nereus_validation_replay.exe -Wl,--out-implib,libnereus_validation_replay.dll.a -Wl,--major-image-version,0,--minor-image-version,0  libnereus_rt_platform.a  libnereus_rt_core.a  -lws2_32  -lpsapi  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32 && cd ."
+<USER_HOME>/AppData/Local/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin/../lib/gcc/x86_64-w64-mingw32/15.2.0/../../../../x86_64-w64-mingw32/bin/ld.exe: cannot open output file nereus_validation_replay.exe: Permission denied
+collect2.exe: error: ld returned 1 exit status
+[13/23] Linking CXX executable nereus_rt_helmfish_bench.exe
+[14/23] Linking CXX executable nereus_validation_numerical.exe
+[15/23] Linking CXX executable nereus_validation_ipc.exe
+[16/23] Linking CXX executable nereus_validation_prediction.exe
+[17/23] Linking CXX executable nereus_validation_sensor.exe
+[18/23] Linking CXX executable nereus_validation_dataset.exe
+[19/23] Linking CXX executable nereus_rt_unit_tests.exe
+ninja: build stopped: subcommand failed.

@@ -1,0 +1,67 @@
+{
+  "runtime_sha256": "4ea766d8fe3414e281ef19401d07f9ed5e2ef7e9e990d2efa9bd0a490e955306",
+  "environment": {
+    "Windows": "Windows 11 x86-64 Release, Phase II retained receipt",
+    "WSL": "Alpine WSL2 x86-64 Release, Phase II retained receipt",
+    "QNX": "QNX 8.0 x86-64, Phase III dedicated four-vCPU VMware guest"
+  },
+  "numerical": {
+    "Windows–WSL": {
+      "shared_cases": 1024,
+      "fields": 3328,
+      "within_tolerance": true,
+      "abs_tolerance": 3e-08,
+      "rel_tolerance": 1e-10
+    },
+    "Windows–QNX": {
+      "shared_cases": 1024,
+      "fields": 3328,
+      "within_tolerance": true,
+      "abs_tolerance": 3e-08,
+      "rel_tolerance": 1e-10
+    },
+    "WSL–QNX": {
+      "shared_cases": 1024,
+      "fields": 3328,
+      "within_tolerance": true,
+      "abs_tolerance": 3e-08,
+      "rel_tolerance": 1e-10
+    }
+  },
+  "replay": {
+    "seed": 20261211,
+    "start": 0,
+    "scenarios": 20000,
+    "ticks_per_scenario": 100,
+    "ticks": 2000000,
+    "assertions": 18668000,
+    "failed_assertions": 0,
+    "forecast_refreshes": 2388852,
+    "cache_advances": 944748,
+    "shed_decisions": 2250200,
+    "spawned": 5000,
+    "despawned": 5000,
+    "discrete_digest": "89c3ff2aa13dc88c",
+    "family_counts": [
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1667,
+      1666,
+      1666,
+      1666,
+      1666
+    ],
+    "risk_counts_low_to_critical": [
+      82100,
+      506002,
+      964534,
+      1780964
+    ]
+  },
+  "passed": true
+}

@@ -1,0 +1,2 @@
+Overtaking lifecycle separation=228.235 recover=1 clear=1 monitor=0 final_xte=14.1213 final_heading_error=10.567 switches=1
+COLREG CHECK FAILED at line 1370: ov.saw_recover && ov.saw_clear && ov.saw_monitor_after_rec

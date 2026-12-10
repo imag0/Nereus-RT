@@ -1,0 +1,35 @@
+<REPOSITORY>/benchmarks/bench_main.cpp:259:5:int main(int, char**)	4928	dynamic,bounded
+<REPOSITORY>/benchmarks/bench_main.cpp:26:8:constexpr {anonymous}::BenchResult::~BenchResult()	16	static
+<REPOSITORY>/benchmarks/bench_main.cpp:47:13:{anonymous}::BenchResult {anonymous}::run_workload(const nereus_rt::RuntimeModelConfig&, const nereus_rt::PhNeuralEngine&, bool, const std::string&, uint32_t, bool, int)	61904	dynamic,bounded
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:229:24:nereus_rt::TrafficVesselTelemetry {anonymous}::make_actor_tgt(uint32_t, double, double, double, double, double)	80	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:229:24:nereus_rt::TrafficVesselTelemetry {anonymous}::make_actor_tgt(uint32_t, double, double, double, double, double)	80	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:245:22:{anonymous}::ScenarioBenchMetrics {anonymous}::run_crafted_static_encounter(const std::string&, const std::vector<nereus_rt::TrafficVesselTelemetry>&, double)	38656	dynamic,bounded
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:26:8:constexpr {anonymous}::ScenarioBenchMetrics::ScenarioBenchMetrics({anonymous}::ScenarioBenchMetrics&&)	8	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:26:8:constexpr {anonymous}::ScenarioBenchMetrics::~ScenarioBenchMetrics()	16	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:362:5:int main(int, char**)	1248	dynamic,bounded
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:372:17:main(int, char**)::<lambda(const char*)>	80	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:430:16:main(int, char**)::<lambda(const std::string&)>	96	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:440:27:main(int, char**)::<lambda(const char*, const std::string&, uint32_t, uint64_t, uint32_t)>	34976	dynamic,bounded
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:523:1:cpp)	8	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:75:24:nereus_rt::VesselPredictionResult {anonymous}::make_own_cv_pred(const nereus_rt::State6&)	80	static
+<REPOSITORY>/benchmarks/helmfish_bench.cpp:98:22:{anonymous}::ScenarioBenchMetrics {anonymous}::run_world_scenario(const std::string&, const std::string&, uint32_t, uint64_t, uint32_t, bool, double)	38256	dynamic,bounded
+<REPOSITORY>/include/nereus_rt/collision.hpp:37:7:constexpr nereus_rt::CollisionRiskEngine::~CollisionRiskEngine()	32	static
+<REPOSITORY>/include/nereus_rt/collision.hpp:37:7:constexpr nereus_rt::CollisionRiskEngine::~CollisionRiskEngine()	32	static
+<REPOSITORY>/include/nereus_rt/collision.hpp:37:7:constexpr nereus_rt::CollisionRiskEngine::~CollisionRiskEngine()	32	static
+<REPOSITORY>/include/nereus_rt/collision.hpp:39:14:nereus_rt::CollisionRiskEngine::CollisionRiskEngine(const nereus_rt::RiskConfig&)	32	static
+<REPOSITORY>/include/nereus_rt/inference.hpp:49:7:constexpr nereus_rt::OODKnnGate::~OODKnnGate()	32	static
+<REPOSITORY>/include/nereus_rt/inference.hpp:49:7:constexpr nereus_rt::OODKnnGate::~OODKnnGate()	32	static
+<REPOSITORY>/include/nereus_rt/ipc.hpp:148:8:constexpr nereus_rt::ipc::SharedTelemetryState::SharedTelemetryState()	32	static
+<REPOSITORY>/include/nereus_rt/json.hpp:18:8:constexpr nereus_rt::json::Value::~Value()	32	static
+<REPOSITORY>/include/nereus_rt/json.hpp:29:5:nereus_rt::json::Value::Value(const char*)	112	static
+<REPOSITORY>/include/nereus_rt/json.hpp:29:5:nereus_rt::json::Value::Value(const char*)	112	static
+<REPOSITORY>/include/nereus_rt/prediction.hpp:65:7:constexpr nereus_rt::TrajectoryPredictor::~TrajectoryPredictor()	32	static
+<REPOSITORY>/include/nereus_rt/prediction.hpp:65:7:constexpr nereus_rt::TrajectoryPredictor::~TrajectoryPredictor()	32	static
+<REPOSITORY>/include/nereus_rt/prediction.hpp:67:5:constexpr nereus_rt::TrajectoryPredictor::TrajectoryPredictor()	48	static
+<REPOSITORY>/include/nereus_rt/supervisor_gateway.hpp:20:8:constexpr nereus_rt::EncounterRecorderFrame::~EncounterRecorderFrame()	16	static
+<REPOSITORY>/include/nereus_rt/supervisor_gateway.hpp:60:7:nereus_rt::SupervisorContext::~SupervisorContext()	32	static
+<REPOSITORY>/include/nereus_rt/telemetry.hpp:102:7:constexpr nereus_rt::MaritimeScenarioGenerator::~MaritimeScenarioGenerator()	32	static
+<REPOSITORY>/include/nereus_rt/telemetry.hpp:102:7:constexpr nereus_rt::MaritimeScenarioGenerator::~MaritimeScenarioGenerator()	32	static
+<REPOSITORY>/include/nereus_rt/telemetry.hpp:104:5:constexpr nereus_rt::MaritimeScenarioGenerator::MaritimeScenarioGenerator()	48	static
+<REPOSITORY>/include/nereus_rt/telemetry.hpp:104:5:constexpr nereus_rt::MaritimeScenarioGenerator::MaritimeScenarioGenerator()	48	static
+<REPOSITORY>/include/nereus_rt/vessel_profile.hpp:146:8:constexpr nereus_rt::RuntimeModelConfig::~RuntimeModelConfig()	32	static

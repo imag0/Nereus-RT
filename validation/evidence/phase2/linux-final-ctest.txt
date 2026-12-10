@@ -1,0 +1,25 @@
+Test project /tmp/nereus-validation-release
+      Start  1: unit_core_math
+ 1/10 Test  #1: unit_core_math ........................   Passed    0.75 sec
+      Start  2: colreg_and_navigation
+ 2/10 Test  #2: colreg_and_navigation .................   Passed    7.88 sec
+      Start  3: parity_open_baseline
+ 3/10 Test  #3: parity_open_baseline ..................   Passed    0.15 sec
+      Start  4: parity_griffith
+ 4/10 Test  #4: parity_griffith .......................   Passed    0.33 sec
+      Start  5: integration_multiprocess
+ 5/10 Test  #5: integration_multiprocess ..............   Passed    5.35 sec
+      Start  6: fault_injection_recovery
+ 6/10 Test  #6: fault_injection_recovery ..............   Passed    5.77 sec
+      Start  7: validation_numerical_smoke
+ 7/10 Test  #7: validation_numerical_smoke ............   Passed    0.01 sec
+      Start  8: validation_replay_smoke
+ 8/10 Test  #8: validation_replay_smoke ...............   Passed    0.02 sec
+      Start  9: validation_sensor_smoke
+ 9/10 Test  #9: validation_sensor_smoke ...............   Passed    0.00 sec
+      Start 10: validation_navigation_deterministic
+10/10 Test #10: validation_navigation_deterministic ...   Passed    1.73 sec
+
+100% tests passed, 0 tests failed out of 10
+
+Total Test time (real) =  22.00 sec

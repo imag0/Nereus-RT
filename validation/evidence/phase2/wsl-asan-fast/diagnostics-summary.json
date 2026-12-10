@@ -1,0 +1,121 @@
+{
+  "samples": 96,
+  "ui_http": {
+    "index_bytes": 28683,
+    "app_js_bytes": 95118,
+    "references_app_js": true,
+    "sse_live_state": true
+  },
+  "cpu_stress_requested": true,
+  "modes": [
+    "DEGRADED_PHYSICS_FALLBACK",
+    "WARMUP_KINEMATIC_CTRV"
+  ],
+  "tiers": [
+    "TIER1_CTRV",
+    "TIER3_PHYSICS_IMEX"
+  ],
+  "workers": {
+    "telemetry": {
+      "cycles": 1188,
+      "deadline_misses": 0,
+      "configured_us": 20000,
+      "missed_rate": 0.0,
+      "pid_changes": 0,
+      "restarts_within_pid": 0,
+      "sampled_execution_us": {
+        "samples": 96,
+        "min": 60.103,
+        "max": 404.772,
+        "mean": 114.30755208333333,
+        "stddev": 63.79243066936406,
+        "p50": 97.7995,
+        "p90": 151.11950000000002,
+        "p95": 249.5745,
+        "p99": 384.05249999999995,
+        "p999": 402.70005000000003
+      }
+    },
+    "estimator": {
+      "cycles": 1188,
+      "deadline_misses": 0,
+      "configured_us": 20000,
+      "missed_rate": 0.0,
+      "pid_changes": 0,
+      "restarts_within_pid": 0,
+      "sampled_execution_us": {
+        "samples": 96,
+        "min": 62.327,
+        "max": 155.393,
+        "mean": 80.21770833333333,
+        "stddev": 16.246589189424668,
+        "p50": 74.23949999999999,
+        "p90": 94.47800000000001,
+        "p95": 111.73249999999999,
+        "p99": 140.07804999999993,
+        "p999": 153.86150500000002
+      }
+    },
+    "neural": {
+      "cycles": 221,
+      "deadline_misses": 221,
+      "configured_us": 30000,
+      "missed_rate": 1.0,
+      "pid_changes": 0,
+      "restarts_within_pid": 0,
+      "sampled_execution_us": {
+        "samples": 89,
+        "min": 30492.217,
+        "max": 41375.159,
+        "mean": 32241.73711235955,
+        "stddev": 1405.5547755939558,
+        "p50": 31946.222,
+        "p90": 33358.9068,
+        "p95": 33723.43,
+        "p99": 36659.107000000025,
+        "p999": 40903.55380000003
+      }
+    },
+    "predictor": {
+      "cycles": 238,
+      "deadline_misses": 0,
+      "configured_us": 100000,
+      "missed_rate": 0.0,
+      "pid_changes": 0,
+      "restarts_within_pid": 0,
+      "sampled_execution_us": {
+        "samples": 96,
+        "min": 1147.019,
+        "max": 33813.887,
+        "mean": 28384.614166666666,
+        "stddev": 7608.901584771809,
+        "p50": 30426.338499999998,
+        "p90": 30658.3595,
+        "p95": 30785.335,
+        "p99": 31387.055949999994,
+        "p999": 33571.203895000006
+      }
+    },
+    "collision": {
+      "cycles": 238,
+      "deadline_misses": 0,
+      "configured_us": 100000,
+      "missed_rate": 0.0,
+      "pid_changes": 0,
+      "restarts_within_pid": 0,
+      "sampled_execution_us": {
+        "samples": 96,
+        "min": 321.034,
+        "max": 769.114,
+        "mean": 383.89781250000004,
+        "stddev": 57.88094383072617,
+        "p50": 372.356,
+        "p90": 445.8745,
+        "p95": 463.0095,
+        "p99": 590.2185499999995,
+        "p999": 751.2244550000003
+      }
+    }
+  },
+  "observed_contract_violations": []
+}

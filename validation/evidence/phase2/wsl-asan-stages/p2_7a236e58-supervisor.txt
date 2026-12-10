@@ -1,0 +1,26 @@
+NEREUS RT Supervisor online [linux_x86_64_posix_ipc] UI: http://127.0.0.1:44891
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==14==ERROR: AddressSanitizer: stack-overflow on address 0x7bdbf318dcc0 (pc 0x7fdbf5fde517 bp 0x7bdbf318e500 sp 0x7bdbf318dcb0 T1)
+    #0 0x7fdbf5fde517 in operator new(unsigned long) (/usr/lib/libasan.so.8+0xee517) (BuildId: 49cdec61ea4a7e68d1b3321b11e733d1f2124ac9)
+    #1 0x55e02f1a4c4a in std::__detail::_MakeUniq<nereus_rt::ipc::PredictionBundle>::__single_object std::make_unique<nereus_rt::ipc::PredictionBundle>() /usr/include/c++/15.2.0/bits/unique_ptr.h:1085
+    #2 0x55e02f1a4c4a in nereus_rt::SupervisorContext::build_state_json[abi:cxx11]() <REPOSITORY>/src/supervisor/http_gateway.cpp:252
+    #3 0x55e02f29b45f in operator() <REPOSITORY>/src/supervisor/http_gateway.cpp:1389
+    #4 0x55e02f29ef0e in __invoke_impl<void, nereus_rt::run_http_gateway_thread(SupervisorContext*, uint16_t)::<lambda()> > /usr/include/c++/15.2.0/bits/invoke.h:63
+    #5 0x55e02f29ef0e in __invoke<nereus_rt::run_http_gateway_thread(SupervisorContext*, uint16_t)::<lambda()> > /usr/include/c++/15.2.0/bits/invoke.h:98
+    #6 0x55e02f29ef0e in _M_invoke<0> /usr/include/c++/15.2.0/bits/std_thread.h:303
+    #7 0x55e02f29ef0e in operator() /usr/include/c++/15.2.0/bits/std_thread.h:310
+    #8 0x55e02f29ef0e in _M_run /usr/include/c++/15.2.0/bits/std_thread.h:255
+    #9 0x7fdbf5d3867f  (/usr/lib/libstdc++.so.6+0xfa67f) (BuildId: a14e029385b31bacd2643ff728d3ab3d60611991)
+    #10 0x7fdbf5f3d3ad  (/usr/lib/libasan.so.8+0x4d3ad) (BuildId: 49cdec61ea4a7e68d1b3321b11e733d1f2124ac9)
+    #11 0x7fdbf661af6c  (/lib/ld-musl-x86_64.so.1+0x67f6c) (BuildId: 2b26dfbb1a8172e32ed88052349fd6c997e6aa79)
+
+SUMMARY: AddressSanitizer: stack-overflow <REPOSITORY>/src/supervisor/http_gateway.cpp:252 in nereus_rt::SupervisorContext::build_state_json[abi:cxx11]()
+Thread T1 created by T0 here:
+    #0 0x7fdbf5fd60a8 in pthread_create (/usr/lib/libasan.so.8+0xe60a8) (BuildId: 49cdec61ea4a7e68d1b3321b11e733d1f2124ac9)
+    #1 0x7fdbf5d38745 in std::thread::_M_start_thread(std::unique_ptr<std::thread::_State, std::default_delete<std::thread::_State> >, void (*)()) (/usr/lib/libstdc++.so.6+0xfa745) (BuildId: a14e029385b31bacd2643ff728d3ab3d60611991)
+    #2 0x55e02f1622e6 in main <REPOSITORY>/src/services/nereus_supervisor_main.cpp:119
+    #3 0x7fdbf65f5193  (/lib/ld-musl-x86_64.so.1+0x42193) (BuildId: 2b26dfbb1a8172e32ed88052349fd6c997e6aa79)
+    #4 0x7fff3080158a  ([stack]+0x2058a)
+
+==14==ABORTING

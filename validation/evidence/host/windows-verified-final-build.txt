@@ -1,0 +1,75 @@
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: <USER_HOME>/AppData/Local/Microsoft/WinGet/Packages/BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe/mingw64/bin/c++.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (1.0s)
+-- Generating done (0.1s)
+-- Build files have been written to: <REPOSITORY>/build/windows-verified
+[1/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/mmg_model.cpp.obj
+[2/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/radar_associator.cpp.obj
+[3/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ood_knn_gate.cpp.obj
+[4/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/nrtw_weights.cpp.obj
+[5/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/dynamics/se2_physics.cpp.obj
+[6/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/vessel_controller.cpp.obj
+[7/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/json.cpp.obj
+[8/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/route_planner.cpp.obj
+[9/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/prediction/trajectory_engine.cpp.obj
+[10/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/core/vessel_profile.cpp.obj
+[11/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/scheduler/risk_adaptive_scheduler.cpp.obj
+[12/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/estimation/ekf_do.cpp.obj
+[13/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/colreg/colreg_engine.cpp.obj
+[14/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.obj
+[15/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/inference/ph_neural_engine.cpp.obj
+[16/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/collision/risk_engine.cpp.obj
+[17/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.obj
+[18/66] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_clock_sched.cpp.obj
+[19/66] Building CXX object CMakeFiles/nereus_neural.dir/src/services/nereus_neural_main.cpp.obj
+[20/66] Building CXX object CMakeFiles/nereus_estimator.dir/src/services/nereus_estimator_main.cpp.obj
+[21/66] Building CXX object CMakeFiles/nereus_telemetry.dir/src/services/nereus_telemetry_main.cpp.obj
+[22/66] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_process_mgr.cpp.obj
+[23/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/maritime_world.cpp.obj
+[24/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/telemetry/scenario_generator.cpp.obj
+[25/66] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/windows/win_ipc.cpp.obj
+[26/66] Building CXX object CMakeFiles/nereus_predictor.dir/src/services/nereus_predictor_main.cpp.obj
+[27/66] Building CXX object CMakeFiles/nereus_collision.dir/src/services/nereus_collision_main.cpp.obj
+[28/66] Building CXX object CMakeFiles/nereus_validation_numerical.dir/validation/numerical.cpp.obj
+[29/66] Building CXX object CMakeFiles/nereus_rt_cli.dir/src/services/nereus_rt_cli.cpp.obj
+[30/66] Building CXX object CMakeFiles/nereus_supervisor.dir/src/services/nereus_supervisor_main.cpp.obj
+[31/66] Building CXX object CMakeFiles/nereus_validation_ipc.dir/validation/ipc_probe.cpp.obj
+[32/66] Building CXX object CMakeFiles/nereus_validation_sensor.dir/validation/sensor_faults.cpp.obj
+[33/66] Building CXX object CMakeFiles/nereus_rt_helmfish_bench.dir/benchmarks/helmfish_bench.cpp.obj
+[34/66] Building CXX object CMakeFiles/nereus_validation_replay.dir/validation/replay.cpp.obj
+[35/66] Building CXX object CMakeFiles/nereus_rt_core.dir/src/navigation/strategic_planner.cpp.obj
+[36/66] Linking CXX static library libnereus_rt_core.a
+[37/66] Linking CXX static library libnereus_rt_platform.a
+[38/66] Building CXX object CMakeFiles/nereus_validation_prediction.dir/validation/prediction_eval.cpp.obj
+[39/66] Linking CXX executable nereus_telemetry.exe
+[40/66] Linking CXX executable nereus_estimator.exe
+[41/66] Building CXX object CMakeFiles/nereus_rt_bench.dir/benchmarks/bench_main.cpp.obj
+[42/66] Linking CXX executable nereus_neural.exe
+[43/66] Linking CXX executable nereus_predictor.exe
+[44/66] Linking CXX executable nereus_collision.exe
+[45/66] Building CXX object CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.obj
+[46/66] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.obj
+[47/66] Linking CXX executable nereus_rt_cli.exe
+[48/66] Linking CXX executable nereus_rt_bench.exe
+[49/66] Linking CXX executable nereus_rt_helmfish_bench.exe
+[50/66] Linking CXX executable nereus_validation_numerical.exe
+[51/66] Linking CXX executable nereus_validation_replay.exe
+[52/66] Linking CXX executable nereus_validation_prediction.exe
+[53/66] Linking CXX executable nereus_validation_ipc.exe
+[54/66] Linking CXX executable nereus_validation_sensor.exe
+[55/66] Building CXX object CMakeFiles/nereus_validation_dataset.dir/tools/training/n3_data_gen.cpp.obj
+[56/66] Linking CXX executable nereus_rt_unit_tests.exe
+[57/66] Linking CXX executable nereus_rt_integration_tests.exe
+[58/66] Building CXX object CMakeFiles/nereus_rt_fault_tests.dir/tests/fault_injection/test_fault_recovery.cpp.obj
+[59/66] Building CXX object CMakeFiles/nereus_rt_parity_tests.dir/tests/parity/test_parity.cpp.obj
+[60/66] Linking CXX executable nereus_validation_dataset.exe
+[61/66] Linking CXX executable nereus_rt_fault_tests.exe
+[62/66] Linking CXX executable nereus_rt_parity_tests.exe
+[63/66] Building CXX object CMakeFiles/nereus_rt_colreg_tests.dir/tests/colreg/test_colreg_suite.cpp.obj
+[64/66] Linking CXX executable nereus_rt_colreg_tests.exe
+[65/66] Building CXX object CMakeFiles/nereus_supervisor.dir/src/supervisor/http_gateway.cpp.obj
+[66/66] Linking CXX executable nereus_supervisor.exe

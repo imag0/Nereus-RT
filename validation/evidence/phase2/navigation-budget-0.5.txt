@@ -1,0 +1,2 @@
+COLREG CHECK FAILED at line 724: !abs_a && gate_a > 0.50
+Aborted (core dumped)

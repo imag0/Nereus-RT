@@ -1,0 +1,45 @@
+Test project /tmp/nereus-validation-asan
+    Start 1: unit_core_math
+1/6 Test #1: unit_core_math ...................Subprocess aborted***Exception:   1.47 sec
+  [continuity] mean_rmse=1.05166 m, max_rmse=5.46014 m
+CHECK FAILED at line 431: has_neural && neural->c4_available()
+
+    Start 2: colreg_and_navigation
+2/6 Test #2: colreg_and_navigation ............Subprocess aborted***Exception:   9.26 sec
+COLREG multi-encounter 12-vessel evaluation PASSED: 265.458 us/cycle, enc_osc=0, risk_osc=0
+Experimental avoidance port_approach feasibility & separation PASSED (min_dist=223.148 m, reversals=3, replans=3, switches=2, state=RECOVER)
+Traffic behavior presets PASSED (coop_max=51.3817 deg, non_coop=(0,0) deg, delayed_min=-25.3105 deg)
+Procedural maritime world, 8 presets, rolling infinite horizon (despawns=69), & swarm PASSED
+Strategic planner NO-ACTION, 180s multi-vessel convergence & perf PASSED (min_dist=151.269 m, reversals=3, replans=9, max_search_us=20877.4 us)
+Phase 6 causal continuity & independence PASSED (has_neural=0, tier4=0, min_ood_gate=1, mean_rmse=0 m, max_rmse=0 m, inflections=0)
+Phase 7 Shadow Clone Jutsu 10,000-vessel multi-fidelity PASSED (sim=10000, tracked=256, mmg=64, bg_markers=512, mean_50hz_step=1.22216 ms)
+HELMFISH 256v diag: mean=43.5139 ms, max=46.6347 ms, search_us=46192.9, budget_us=16000, infeasible=1, term=SEARCH_BUDGET_EXHAUSTED
+COLREG CHECK FAILED at line 1063: mean_256_ms < 30.0
+
+    Start 3: parity_open_baseline
+3/6 Test #3: parity_open_baseline .............   Passed    0.25 sec
+    Start 4: parity_griffith
+4/6 Test #4: parity_griffith ..................   Passed    0.54 sec
+    Start 5: integration_multiprocess
+5/6 Test #5: integration_multiprocess .........***Failed   14.05 sec
+Spawning: /tmp/nereus-validation-asan/nereus_supervisor --no-http --duration 14 --asset-root "." --targets 6
+[nereus_neural][sev=1] Failed to load primary weights; neural service unready
+Pipeline not ready: tick=351 own_valid=1 tier=3 ood_gate=1 val_bits=16 rej=0 d=[19.4903,3724.53,7408.34] risks=6 tele_cyc=354 est_cyc=355 neu_cyc=53 pred_cyc=71 col_cyc=70
+CHECK FAILED at line 110: pipeline_ready
+
+    Start 6: fault_injection_recovery
+6/6 Test #6: fault_injection_recovery .........***Failed   12.04 sec
+[nereus_neural][sev=1] Failed to load primary weights; neural service unready
+CHECK FAILED at line 73: hybrid_ok
+
+
+33% tests passed, 4 tests failed out of 6
+
+Total Test time (real) =  37.63 sec
+
+The following tests FAILED:
+	  1 - unit_core_math (Subprocess aborted)
+	  2 - colreg_and_navigation (Subprocess aborted)
+	  5 - integration_multiprocess (Failed)
+	  6 - fault_injection_recovery (Failed)
+Errors while running CTest

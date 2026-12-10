@@ -1,0 +1,41 @@
+Test project <REPOSITORY>/build/phase2-windows
+      Start  1: unit_core_math
+ 1/10 Test  #1: unit_core_math ........................   Passed    0.54 sec
+      Start  2: colreg_and_navigation
+ 2/10 Test  #2: colreg_and_navigation .................Exit code 0xc0000409***Exception:   6.34 sec
+COLREG multi-encounter 12-vessel evaluation PASSED: 158.215 us/cycle, enc_osc=0, risk_osc=0
+Experimental avoidance port_approach feasibility & separation PASSED (min_dist=225.755 m, reversals=3, replans=4, switches=2, state=EXECUTE)
+Traffic behavior presets PASSED (coop_max=51.3817 deg, non_coop=(0,0) deg, delayed_min=-25.3105 deg)
+Procedural maritime world, 8 presets, rolling infinite horizon (despawns=69), & swarm PASSED
+Strategic planner NO-ACTION, 180s multi-vessel convergence & perf PASSED (min_dist=165.377 m, reversals=3, replans=11, max_search_us=8405.7 us)
+Phase 6 causal continuity & independence PASSED (has_neural=1, tier4=1, min_ood_gate=0.818023, mean_rmse=1.25714 m, max_rmse=18.4822 m, inflections=0)
+Phase 7 Shadow Clone Jutsu 10,000-vessel multi-fidelity PASSED (sim=10000, tracked=256, mmg=64, bg_markers=512, mean_50hz_step=0.462567 ms)
+HELMFISH 256v diag: mean=23.264 ms, max=27.6271 ms, search_us=19597.3, budget_us=16000, infeasible=1, term=EMERGENCY_RISK_MINIMIZATION
+HELMFISH multi-step, corridor, entrapment & counterfactual validation PASSED (corr_deg=12, two_stage_sep=171.753m, 256v_mean=23.264 ms, 256v_max=27.6271 ms)
+Heading reference semantics & planner/evaluator/controller parity PASSED (cpa=191.117 m, terminal_los_xte=0.00013573 m)
+COLREG CHECK FAILED at line 1357: ov.saw_recover && ov.saw_clear && ov.saw_monitor_after_rec
+
+      Start  3: parity_open_baseline
+ 3/10 Test  #3: parity_open_baseline ..................   Passed    0.05 sec
+      Start  4: parity_griffith
+ 4/10 Test  #4: parity_griffith .......................   Passed    0.09 sec
+      Start  5: integration_multiprocess
+ 5/10 Test  #5: integration_multiprocess ..............   Passed   14.12 sec
+      Start  6: fault_injection_recovery
+ 6/10 Test  #6: fault_injection_recovery ..............   Passed   12.11 sec
+      Start  7: validation_numerical_smoke
+ 7/10 Test  #7: validation_numerical_smoke ............   Passed    0.05 sec
+      Start  8: validation_replay_smoke
+ 8/10 Test  #8: validation_replay_smoke ...............   Passed    0.03 sec
+      Start  9: validation_sensor_smoke
+ 9/10 Test  #9: validation_sensor_smoke ...............   Passed    0.01 sec
+      Start 10: validation_navigation_deterministic
+10/10 Test #10: validation_navigation_deterministic ...   Passed    1.34 sec
+
+90% tests passed, 1 tests failed out of 10
+
+Total Test time (real) =  34.69 sec
+
+The following tests FAILED:
+	  2 - colreg_and_navigation (Exit code 0xc0000409)
+Errors while running CTest

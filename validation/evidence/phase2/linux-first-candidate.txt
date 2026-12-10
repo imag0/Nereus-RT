@@ -1,0 +1,115 @@
+[1/44] Building CXX object CMakeFiles/nereus_rt_fault_tests.dir/tests/fault_injection/test_fault_recovery.cpp.o
+[2/44] Building CXX object CMakeFiles/nereus_rt_integration_tests.dir/tests/integration/test_multiprocess_pipeline.cpp.o
+[3/44] Building CXX object CMakeFiles/nereus_rt_colreg_tests.dir/tests/colreg/test_colreg_suite.cpp.o
+[4/44] Building CXX object CMakeFiles/nereus_rt_unit_tests.dir/tests/unit/test_core_math.cpp.o
+[5/44] Building CXX object CMakeFiles/nereus_validation_timing.dir/validation/live_timing.cpp.o
+[6/44] Building CXX object CMakeFiles/nereus_validation_ipc.dir/validation/ipc_probe.cpp.o
+[7/44] Building CXX object CMakeFiles/nereus_rt_helmfish_bench.dir/benchmarks/helmfish_bench.cpp.o
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_latency_histogram()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:220:1: warning: the frame size of 65760 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  220 | }
+      | ^
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_route_planning_and_open_loop_independence()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:342:1: warning: the frame size of 178096 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  342 | }
+      | ^
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_prediction_continuity_and_cached_shift()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:432:1: warning: the frame size of 305648 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  432 | }
+      | ^
+<REPOSITORY>/tests/unit/test_core_math.cpp: In function 'void {anonymous}::test_straight_line_symmetry_and_disturbance_curvature()':
+<REPOSITORY>/tests/unit/test_core_math.cpp:629:1: warning: the frame size of 134240 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  629 | }
+      | ^
+[8/44] Building CXX object CMakeFiles/nereus_rt_bench.dir/benchmarks/bench_main.cpp.o
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_procedural_world_reproducibility_and_rolling_horizon()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:482:1: warning: the frame size of 307264 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  482 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_phase6_causal_continuity_and_independence()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:754:1: warning: the frame size of 132992 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  754 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::benchmark_colreg_vs_naive_port_approach()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:270:1: warning: the frame size of 93248 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  270 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_helmfish_multistep_corridor_entrapment_and_counterfactual()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:1096:1: warning: the frame size of 129152 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+ 1096 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_strategic_no_action_blunder_recovery_and_perf()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:545:1: warning: the frame size of 121504 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  545 | }
+      | ^
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp: In function 'void {anonymous}::test_port_approach_experimental_avoidance_feasible()':
+<REPOSITORY>/tests/colreg/test_colreg_suite.cpp:329:1: warning: the frame size of 99488 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  329 | }
+      | ^
+[9/44] Building CXX object CMakeFiles/nereus_rt_cli.dir/src/services/nereus_rt_cli.cpp.o
+<REPOSITORY>/src/services/nereus_rt_cli.cpp: In function 'int main(int, char**)':
+<REPOSITORY>/src/services/nereus_rt_cli.cpp:107:1: warning: the frame size of 83376 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  107 | }
+      | ^
+[10/44] Building CXX object CMakeFiles/nereus_supervisor.dir/src/supervisor/http_gateway.cpp.o
+[11/44] Building CXX object CMakeFiles/nereus_supervisor.dir/src/services/nereus_supervisor_main.cpp.o
+[12/44] Building CXX object CMakeFiles/nereus_collision.dir/src/services/nereus_collision_main.cpp.o
+[13/44] Building CXX object CMakeFiles/nereus_predictor.dir/src/services/nereus_predictor_main.cpp.o
+[14/44] Building CXX object CMakeFiles/nereus_neural.dir/src/services/nereus_neural_main.cpp.o
+[15/44] Building CXX object CMakeFiles/nereus_estimator.dir/src/services/nereus_estimator_main.cpp.o
+<REPOSITORY>/src/services/nereus_predictor_main.cpp: In function 'int main(int, char**)':
+<REPOSITORY>/src/services/nereus_predictor_main.cpp:453:1: warning: the frame size of 105120 bytes is larger than 65536 bytes [-Wframe-larger-than=]
+  453 | }
+      | ^
+[16/44] Building CXX object CMakeFiles/nereus_telemetry.dir/src/services/nereus_telemetry_main.cpp.o
+[17/44] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_process_mgr.cpp.o
+[18/44] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_clock_sched.cpp.o
+[19/44] Building CXX object CMakeFiles/nereus_rt_platform.dir/platform/linux/linux_ipc.cpp.o
+[20/44] Building CXX object CMakeFiles/nereus_rt_core.dir/src/ipc/wire_codec.cpp.o
+[21/44] Building CXX object CMakeFiles/nereus_rt_core.dir/src/diagnostics/rt_metrics.cpp.o
+[22/44] Linking CXX static library libnereus_rt_core.a
+[23/44] Linking CXX executable nereus_validation_sensor
+[24/44] Linking CXX static library libnereus_rt_platform.a
+[25/44] Linking CXX executable nereus_rt_fault_tests
+[26/44] Linking CXX executable nereus_rt_integration_tests
+[27/44] Linking CXX executable nereus_rt_parity_tests
+[28/44] Linking CXX executable nereus_rt_colreg_tests
+[29/44] Linking CXX executable nereus_rt_unit_tests
+[30/44] Linking CXX executable nereus_validation_timing
+[31/44] Linking CXX executable nereus_validation_ipc
+[32/44] Linking CXX executable nereus_validation_dataset
+[33/44] Linking CXX executable nereus_validation_replay
+[34/44] Linking CXX executable nereus_rt_helmfish_bench
+[35/44] Linking CXX executable nereus_rt_bench
+[36/44] Linking CXX executable nereus_rt_cli
+[37/44] Linking CXX executable nereus_collision
+[38/44] Linking CXX executable nereus_predictor
+[39/44] Linking CXX executable nereus_neural
+[40/44] Linking CXX executable nereus_estimator
+[41/44] Linking CXX executable nereus_telemetry
+[42/44] Linking CXX executable nereus_validation_prediction
+[43/44] Linking CXX executable nereus_validation_numerical
+[44/44] Linking CXX executable nereus_supervisor
+Test project /tmp/nereus-validation-release
+    Start 1: unit_core_math
+1/9 Test #1: unit_core_math ...................   Passed    0.56 sec
+    Start 2: colreg_and_navigation
+2/9 Test #2: colreg_and_navigation ............   Passed    6.59 sec
+    Start 3: parity_open_baseline
+3/9 Test #3: parity_open_baseline .............   Passed    0.13 sec
+    Start 4: parity_griffith
+4/9 Test #4: parity_griffith ..................   Passed    0.24 sec
+    Start 5: integration_multiprocess
+5/9 Test #5: integration_multiprocess .........   Passed    5.35 sec
+    Start 6: fault_injection_recovery
+6/9 Test #6: fault_injection_recovery .........   Passed    5.74 sec
+    Start 7: validation_numerical_smoke
+7/9 Test #7: validation_numerical_smoke .......   Passed    0.01 sec
+    Start 8: validation_replay_smoke
+8/9 Test #8: validation_replay_smoke ..........   Passed    0.02 sec
+    Start 9: validation_sensor_smoke
+9/9 Test #9: validation_sensor_smoke ..........   Passed    0.00 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Total Test time (real) =  18.64 sec

@@ -1,0 +1,146 @@
+{
+  "phase4_runtime_sha256": "08b70cfc766f1f67b10bd56361ee2ceb60e4087ca6a98534c4a692ee6de476e2",
+  "phase3_overtaking_guard_probe": {
+    "planner_source_sha256": "14d99b221078ca514abd48e2e0b75e510aded5c9fe77d80723859ff5f6875be6",
+    "clock_read_step_us": 1200,
+    "input_fixture": "--overtaking",
+    "first_clear_monitor_check_s": 241.5,
+    "last_guard_sample_s": 259.5,
+    "clear_elapsed_s": 18.5,
+    "cross_track_m": 8.92168139,
+    "heading_error_deg": 6.73437015,
+    "yaw_rad_s": 0.0113881324,
+    "no_action_feasible": true,
+    "no_action_cpa_m": 301.721142,
+    "safe_sep_m": 188.0
+  },
+  "windows_fixed_clock": {
+    "port-approach": {
+      "800": {
+        "pass": false,
+        "result": "Port approach separation=225.755 replans=5 switches=2",
+        "assertion": "latest_plan.replan_count <= 4",
+        "boundary_repeat": {
+          "completed": 5,
+          "passed": 0
+        }
+      },
+      "1200": {
+        "pass": true,
+        "result": "Port approach separation=220.292 replans=3 switches=2"
+      },
+      "1900": {
+        "pass": true,
+        "result": "Port approach separation=211.282 replans=3 switches=2"
+      },
+      "2600": {
+        "pass": true,
+        "result": "Port approach separation=213.325 replans=3 switches=2"
+      }
+    },
+    "overtaking": {
+      "800": {
+        "pass": true,
+        "result": "Overtaking lifecycle separation=216.632 recover=1 clear=1 monitor=1 final_xte=1.79775 final_heading_error=0.285355 switches=0"
+      },
+      "1200": {
+        "pass": true,
+        "result": "Overtaking lifecycle separation=205.991 recover=1 clear=1 monitor=1 final_xte=9.6245 final_heading_error=2.06737 switches=1"
+      },
+      "1900": {
+        "pass": false,
+        "result": "Overtaking lifecycle separation=225.761 recover=1 clear=1 monitor=0 final_xte=23.2596 final_heading_error=16.375 switches=0",
+        "assertion": "ov.saw_recover && ov.saw_clear && ov.saw_monitor_after_rec",
+        "boundary_repeat": {
+          "completed": 5,
+          "passed": 0
+        }
+      },
+      "2600": {
+        "pass": false,
+        "result": "Overtaking lifecycle separation=225.761 recover=1 clear=1 monitor=0 final_xte=23.2596 final_heading_error=16.375 switches=0",
+        "assertion": "ov.saw_recover && ov.saw_clear && ov.saw_monitor_after_rec",
+        "boundary_repeat": {
+          "completed": 5,
+          "passed": 0
+        }
+      }
+    }
+  },
+  "windows_wall_clock": {
+    "port-approach": {
+      "completed": 16,
+      "passed": 16
+    },
+    "overtaking": {
+      "completed": 16,
+      "passed": 16
+    }
+  },
+  "phase3_port_switch_reproduction": {
+    "1900": {
+      "observed_switches": 3,
+      "transitions": [
+        {
+          "time_s": "36.6",
+          "plan_id": "2",
+          "switches": "1",
+          "heading_rad": "-0.0420092578992",
+          "speed_scale": "0.3",
+          "reason": "MULTI_STEP_SAFE_PLAN",
+          "depth": "1"
+        },
+        {
+          "time_s": "51.8",
+          "plan_id": "3",
+          "switches": "2",
+          "heading_rad": "1.12337356224",
+          "speed_scale": "1",
+          "reason": "SAFE_PLAN_FOUND",
+          "depth": "1"
+        },
+        {
+          "time_s": "78.9",
+          "plan_id": "4",
+          "switches": "3",
+          "heading_rad": "0.459115292065",
+          "speed_scale": "1.15",
+          "reason": "MULTI_STEP_SAFE_PLAN",
+          "depth": "3"
+        }
+      ]
+    },
+    "2600": {
+      "observed_switches": 3,
+      "transitions": [
+        {
+          "time_s": "30",
+          "plan_id": "2",
+          "switches": "1",
+          "heading_rad": "-0.0291640184845",
+          "speed_scale": "0.3",
+          "reason": "MULTI_STEP_SAFE_PLAN",
+          "depth": "2"
+        },
+        {
+          "time_s": "49.1",
+          "plan_id": "3",
+          "switches": "2",
+          "heading_rad": "1.13387236787",
+          "speed_scale": "1",
+          "reason": "SAFE_PLAN_FOUND",
+          "depth": "1"
+        },
+        {
+          "time_s": "76.7",
+          "plan_id": "4",
+          "switches": "3",
+          "heading_rad": "0.470016132703",
+          "speed_scale": "1.15",
+          "reason": "MULTI_STEP_SAFE_PLAN",
+          "depth": "2"
+        }
+      ]
+    }
+  }
+}

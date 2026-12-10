@@ -1,0 +1,17 @@
+Test project <REPOSITORY>/build/windows-verified
+    Start 1: unit_core_math
+1/6 Test #1: unit_core_math ...................   Passed    0.41 sec
+    Start 3: parity_open_baseline
+2/6 Test #3: parity_open_baseline .............   Passed    0.04 sec
+    Start 4: parity_griffith
+3/6 Test #4: parity_griffith ..................   Passed    0.08 sec
+    Start 7: validation_numerical_smoke
+4/6 Test #7: validation_numerical_smoke .......   Passed    0.04 sec
+    Start 8: validation_replay_smoke
+5/6 Test #8: validation_replay_smoke ..........   Passed    0.02 sec
+    Start 9: validation_sensor_smoke
+6/6 Test #9: validation_sensor_smoke ..........   Passed    0.01 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Total Test time (real) =   0.60 sec

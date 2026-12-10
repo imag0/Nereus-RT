@@ -1,0 +1,163 @@
+{
+  "18-800.csv": {
+    "state_transitions": [
+      {
+        "time_s": "0",
+        "state": "2",
+        "replan_reason": "MULTI_STEP_SAFE_PLAN",
+        "command_rad": "0.453785605519",
+        "command_speed_mps": "6.534",
+        "search_us": "7200",
+        "budget_us": "6500",
+        "nodes": "369",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "0.5",
+        "state": "3",
+        "replan_reason": "MULTI_STEP_SAFE_PLAN",
+        "command_rad": "0.453785605519",
+        "command_speed_mps": "6.534",
+        "search_us": "800",
+        "budget_us": "6500",
+        "nodes": "2",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "16",
+        "state": "4",
+        "replan_reason": "MULTI_STEP_SAFE_PLAN",
+        "command_rad": "0.453785605519",
+        "command_speed_mps": "6.534",
+        "search_us": "3200",
+        "budget_us": "6500",
+        "nodes": "10",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "143",
+        "state": "5",
+        "replan_reason": "THREAT_CLEAR_EARLY_RECOVER",
+        "command_rad": "-0.934619943677",
+        "command_speed_mps": "5.808",
+        "search_us": "800",
+        "budget_us": "6500",
+        "nodes": "3",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "215.5",
+        "state": "6",
+        "replan_reason": "RECOVERY_INTERCEPT_CLEAR",
+        "command_rad": "-0.129628452899",
+        "command_speed_mps": "6.05",
+        "search_us": "800",
+        "budget_us": "6500",
+        "nodes": "2",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "236",
+        "state": "0",
+        "replan_reason": "NO_ACTION_SAFE",
+        "command_rad": "-0.0242341932456",
+        "command_speed_mps": "6.05",
+        "search_us": "800",
+        "budget_us": "6500",
+        "nodes": "2",
+        "budget_exhausted": "0"
+      }
+    ],
+    "last_tactical_sample": {
+      "time_s": "259.5",
+      "separation_m": "394.531729884",
+      "cross_track_m": "1.89051238605",
+      "heading_rad": "-0.00568139086395",
+      "command_rad": "-0.00600155456537",
+      "command_speed_mps": "6.05",
+      "search_us": "800",
+      "budget_us": "6500",
+      "plan_id": "0",
+      "nodes": "1",
+      "state": "0",
+      "budget_exhausted": "0",
+      "recovery_feasible": "1",
+      "replan_reason": "NO_ACTION_SAFE"
+    }
+  },
+  "19-1200.csv": {
+    "state_transitions": [
+      {
+        "time_s": "0",
+        "state": "2",
+        "replan_reason": "MULTI_STEP_SAFE_PLAN",
+        "command_rad": "0.453785605519",
+        "command_speed_mps": "6.05",
+        "search_us": "9600",
+        "budget_us": "6500",
+        "nodes": "345",
+        "budget_exhausted": "1"
+      },
+      {
+        "time_s": "0.5",
+        "state": "3",
+        "replan_reason": "MULTI_STEP_SAFE_PLAN",
+        "command_rad": "0.453785605519",
+        "command_speed_mps": "6.05",
+        "search_us": "1200",
+        "budget_us": "6500",
+        "nodes": "2",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "16",
+        "state": "4",
+        "replan_reason": "MULTI_STEP_SAFE_PLAN",
+        "command_rad": "0.453785605519",
+        "command_speed_mps": "6.05",
+        "search_us": "3600",
+        "budget_us": "6500",
+        "nodes": "10",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "143",
+        "state": "5",
+        "replan_reason": "THREAT_CLEAR_EARLY_RECOVER",
+        "command_rad": "-0.985188514927",
+        "command_speed_mps": "5.808",
+        "search_us": "1200",
+        "budget_us": "6500",
+        "nodes": "3",
+        "budget_exhausted": "0"
+      },
+      {
+        "time_s": "241",
+        "state": "6",
+        "replan_reason": "RECOVERY_INTERCEPT_CLEAR",
+        "command_rad": "-0.12894059814",
+        "command_speed_mps": "6.05",
+        "search_us": "1200",
+        "budget_us": "6500",
+        "nodes": "2",
+        "budget_exhausted": "0"
+      }
+    ],
+    "last_tactical_sample": {
+      "time_s": "259.5",
+      "separation_m": "307.721142431",
+      "cross_track_m": "8.92168139419",
+      "heading_rad": "-0.117536932098",
+      "command_rad": "-0.028315228384",
+      "command_speed_mps": "6.05",
+      "search_us": "1200",
+      "budget_us": "6500",
+      "plan_id": "1",
+      "nodes": "2",
+      "state": "6",
+      "budget_exhausted": "0",
+      "recovery_feasible": "1",
+      "replan_reason": "RECOVERY_INTERCEPT_CLEAR"
+    }
+  }
+}

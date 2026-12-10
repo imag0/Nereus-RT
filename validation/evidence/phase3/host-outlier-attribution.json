@@ -1,0 +1,76 @@
+{
+  "wsl-timing-gateway-90/publication.csv": {
+    "complete_matches": 900,
+    "threshold_ms": 100,
+    "above_threshold": [
+      {
+        "epoch": 1,
+        "prediction_seq": 903,
+        "source_tick": 4506,
+        "latest_observed_telemetry_tick": 4512,
+        "offset_s": 88.104866185,
+        "response_ms": 134.027852,
+        "telemetry_to_estimate_ms": 19.802244,
+        "estimate_to_prediction_ms": 109.896894,
+        "prediction_to_collision_ms": 4.328714,
+        "predictor_execution_ms": 6.392251,
+        "collision_execution_ms": 0.771912,
+        "reused_preceding_estimate": true
+      }
+    ]
+  },
+  "wsl-timing-90/publication.csv": {
+    "complete_matches": 900,
+    "threshold_ms": 100,
+    "above_threshold": [
+      {
+        "epoch": 1,
+        "prediction_seq": 793,
+        "source_tick": 3956,
+        "latest_observed_telemetry_tick": 3962,
+        "offset_s": 77.105072702,
+        "response_ms": 134.23468,
+        "telemetry_to_estimate_ms": 19.50227,
+        "estimate_to_prediction_ms": 109.672493,
+        "prediction_to_collision_ms": 5.059917,
+        "predictor_execution_ms": 7.024801999999999,
+        "collision_execution_ms": 0.870528,
+        "reused_preceding_estimate": true
+      }
+    ]
+  },
+  "wsl-timing-stress/publication.csv": {
+    "complete_matches": 300,
+    "threshold_ms": 100,
+    "above_threshold": [
+      {
+        "epoch": 1,
+        "prediction_seq": 165,
+        "source_tick": 817,
+        "latest_observed_telemetry_tick": 822,
+        "offset_s": 12.304090871,
+        "response_ms": 112.513744,
+        "telemetry_to_estimate_ms": 0.936914,
+        "estimate_to_prediction_ms": 107.525821,
+        "prediction_to_collision_ms": 4.051009,
+        "predictor_execution_ms": 6.193994,
+        "collision_execution_ms": 0.7994349999999999,
+        "reused_preceding_estimate": true
+      },
+      {
+        "epoch": 1,
+        "prediction_seq": 188,
+        "source_tick": 932,
+        "latest_observed_telemetry_tick": 937,
+        "offset_s": 14.611404059,
+        "response_ms": 119.808442,
+        "telemetry_to_estimate_ms": 0.930151,
+        "estimate_to_prediction_ms": 115.672393,
+        "prediction_to_collision_ms": 3.205898,
+        "predictor_execution_ms": 14.180944,
+        "collision_execution_ms": 1.1772170000000002,
+        "reused_preceding_estimate": true
+      }
+    ]
+  }
+}

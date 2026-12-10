@@ -1,0 +1,18 @@
+cmake version 4.2.3
+6d576a5db0bd2542fcf00072900ce758b74c5a708ff1b3e8e3689877d67fe9d5
+1.13.2
+g++.exe (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r6) 15.2.0
+
+Name                      : AMD Ryzen 9 7945HX with Radeon Graphics        
+NumberOfCores             : 16
+NumberOfLogicalProcessors : 32
+
+
+
+Caption                : Microsoft Windows 11 Home
+Version                : 10.0.26200
+TotalVisibleMemorySize : 66246388
+
+
+8857983ff9edd643420e06672d5c0c96ea60422760a958bba1c8643ca3cacec8  models/nereus_griffith.nrtw
+aec467f5dc3b4bc1aa8c423dbaaf16f093912d537dae2bb05653a611b12a16d8  models/griffith_runtime_config.json

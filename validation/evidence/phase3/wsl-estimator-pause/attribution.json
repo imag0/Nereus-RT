@@ -1,0 +1,63 @@
+{
+  "complete_matches": 240,
+  "threshold_ms": 100,
+  "above_threshold": [
+    {
+      "epoch": 1,
+      "prediction_seq": 72,
+      "source_tick": 351,
+      "latest_observed_telemetry_tick": 358,
+      "offset_s": 5.107181916,
+      "response_ms": 154.764641,
+      "telemetry_to_estimate_ms": 19.702588,
+      "estimate_to_prediction_ms": 129.47061,
+      "prediction_to_collision_ms": 5.591443,
+      "predictor_execution_ms": 20.077916000000002,
+      "collision_execution_ms": 2.5744569999999998,
+      "reused_preceding_estimate": true
+    },
+    {
+      "epoch": 1,
+      "prediction_seq": 132,
+      "source_tick": 651,
+      "latest_observed_telemetry_tick": 659,
+      "offset_s": 11.126239444,
+      "response_ms": 173.776347,
+      "telemetry_to_estimate_ms": 19.730415,
+      "estimate_to_prediction_ms": 147.594169,
+      "prediction_to_collision_ms": 6.451763,
+      "predictor_execution_ms": 38.23125099999999,
+      "collision_execution_ms": 2.960938,
+      "reused_preceding_estimate": true
+    },
+    {
+      "epoch": 1,
+      "prediction_seq": 192,
+      "source_tick": 951,
+      "latest_observed_telemetry_tick": 958,
+      "offset_s": 17.103880078,
+      "response_ms": 151.51726,
+      "telemetry_to_estimate_ms": 19.70474,
+      "estimate_to_prediction_ms": 128.30874,
+      "prediction_to_collision_ms": 3.50378,
+      "predictor_execution_ms": 18.919952000000002,
+      "collision_execution_ms": 1.446104,
+      "reused_preceding_estimate": true
+    }
+  ],
+  "estimator_pid": 14,
+  "pause_intervals_monotonic_ns": [
+    [
+      11353794089,
+      11494371064
+    ],
+    [
+      17353638525,
+      17493854243
+    ],
+    [
+      23353601368,
+      23493766892
+    ]
+  ]
+}
