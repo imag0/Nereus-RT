@@ -19,6 +19,7 @@
 #include "nereus_rt/types.hpp"
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -55,6 +56,7 @@ struct StrategicPlannerConfig {
     double budget_swarm_us = 22000.0;
     double budget_offline_us = 180000.0;
     uint32_t worker_threads = 1;
+    std::chrono::steady_clock::time_point (*budget_clock)() = &std::chrono::steady_clock::now;
 };
 
 class StrategicNavigator {
@@ -185,6 +187,7 @@ private:
     };
 
     StrategicPlannerConfig cfg_;
+    double elapsed_us_since(std::chrono::steady_clock::time_point start) const;
     std::unique_ptr<PersistentWorkerPool> worker_pool_;
     AvoidanceState state_ = AvoidanceState::MONITOR;
     SearchProfile last_profile_ = SearchProfile::NORMAL;

@@ -4,11 +4,13 @@
 #include <fcntl.h>
 #include <sys/dispatch.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/neutrino.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cstring>
+#include <limits>
 #include <new>
 #include <vector>
 
@@ -23,6 +25,7 @@ struct QnxMsgPacket {
 }  // namespace
 
 struct IpcServer::Impl {
+    dispatch_t* dispatch = nullptr;
     name_attach_t* attach = nullptr;
     std::vector<uint8_t> rx_buf;
 };
@@ -34,11 +37,24 @@ IpcServer::~IpcServer() {
 bool IpcServer::bind(const std::string& endpoint_name) {
     close();
     impl_ = new Impl();
+    // The implicit name_attach channel enables _NTO_CHF_UNBLOCK, which
+    // delegates reply-phase cancellation to the server. These workers need
+    // their callers to time out even when a server cannot service pulses.
+    const int channel = ChannelCreate(_NTO_CHF_COID_DISCONNECT | _NTO_CHF_DISCONNECT);
+    if (channel == -1) {
+        close();
+        return false;
+    }
+    impl_->dispatch = dispatch_create_channel(channel, 0);
+    if (!impl_->dispatch) {
+        ChannelDestroy(channel);
+        close();
+        return false;
+    }
     std::string full_ep = ipc_namespace_prefix() + endpoint_name;
-    impl_->attach = name_attach(nullptr, full_ep.c_str(), 0);
+    impl_->attach = name_attach(impl_->dispatch, full_ep.c_str(), 0);
     if (!impl_->attach) {
-        delete impl_;
-        impl_ = nullptr;
+        close();
         return false;
     }
     impl_->rx_buf.resize(sizeof(ipc::WireHeader) + 262144);
@@ -48,9 +64,10 @@ bool IpcServer::bind(const std::string& endpoint_name) {
 void IpcServer::close() {
     if (!impl_) return;
     if (impl_->attach) {
-        name_detach(impl_->attach, 0);
+        name_detach(impl_->attach, NAME_FLAG_DETACH_SAVEDPP);
         impl_->attach = nullptr;
     }
+    if (impl_->dispatch) dispatch_destroy(impl_->dispatch);
     delete impl_;
     impl_ = nullptr;
 }
@@ -63,13 +80,12 @@ bool IpcServer::receive(
     int64_t& out_reply_handle
 ) {
     if (!impl_ || !impl_->attach) return false;
-    uint64_t t_ns = static_cast<uint64_t>(timeout_ms) * 1000000ULL;
-    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, nullptr, &t_ns, nullptr);
-
     struct _msg_info info{};
     size_t cap = sizeof(ipc::WireHeader) + max_payload;
     if (impl_->rx_buf.size() < cap) impl_->rx_buf.resize(cap);
 
+    const uint64_t t_ns = static_cast<uint64_t>(timeout_ms) * 1000000ULL;
+    if (TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_RECEIVE, nullptr, &t_ns, nullptr) < 0) return false;
     int rcvid = MsgReceive(impl_->attach->chid, impl_->rx_buf.data(), cap, &info);
     if (rcvid == -1) {
         return false;  // ETIMEDOUT or interrupted
@@ -95,12 +111,13 @@ bool IpcServer::receive(
         return false;
     }
     std::memcpy(&out_hdr, impl_->rx_buf.data(), sizeof(ipc::WireHeader));
-    if (out_hdr.magic != ipc::kWireMagic || out_hdr.payload_bytes > max_payload) {
+    if (out_hdr.magic != ipc::kWireMagic || out_hdr.payload_bytes > max_payload ||
+        (out_hdr.payload_bytes && !payload_buf)) {
         MsgError(rcvid, EBADMSG);
         return false;
     }
-    size_t avail_payload = static_cast<size_t>(info.msglen) - sizeof(ipc::WireHeader);
-    if (avail_payload < out_hdr.payload_bytes) {
+    const size_t frame_bytes = sizeof(ipc::WireHeader) + out_hdr.payload_bytes;
+    if (static_cast<size_t>(info.srcmsglen) != frame_bytes || static_cast<size_t>(info.msglen) != frame_bytes) {
         MsgError(rcvid, EBADMSG);
         return false;
     }
@@ -122,6 +139,11 @@ bool IpcServer::reply(
     size_t payload_bytes
 ) {
     if (reply_handle <= 0) return true;
+    if (payload_bytes > static_cast<size_t>(std::numeric_limits<int>::max()) - sizeof(ipc::WireHeader) ||
+        (payload_bytes && !payload)) {
+        MsgError(static_cast<int>(reply_handle), EBADMSG);
+        return false;
+    }
     ipc::WireHeader out = hdr;
     out.magic = ipc::kWireMagic;
     out.payload_bytes = static_cast<uint32_t>(payload_bytes);
@@ -134,7 +156,8 @@ bool IpcServer::reply(
         SETIOV(&iov[1], const_cast<void*>(payload), payload_bytes);
         n_iov = 2;
     }
-    return MsgReplyv(static_cast<int>(reply_handle), EOK, iov, n_iov) == 0;
+    const auto frame_bytes = static_cast<int>(sizeof(out) + payload_bytes);
+    return MsgReplyv(static_cast<int>(reply_handle), frame_bytes, iov, n_iov) == 0;
 }
 
 struct IpcClient::Impl {
@@ -183,7 +206,7 @@ bool IpcClient::send_receive(
     size_t max_resp_bytes,
     uint32_t timeout_ms
 ) {
-    if (!is_connected()) return false;
+    if (!is_connected() || req_bytes > UINT32_MAX || (req_bytes && !req_payload)) return false;
     ipc::WireHeader req_hdr;
     req_hdr.magic = ipc::kWireMagic;
     req_hdr.msg_type = static_cast<uint16_t>(type);
@@ -207,16 +230,25 @@ bool IpcClient::send_receive(
         r_cnt = 2;
     }
 
-    uint64_t t_ns = static_cast<uint64_t>(timeout_ms) * 1000000ULL;
-    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, nullptr, &t_ns, nullptr);
+    const uint64_t t_ns = static_cast<uint64_t>(timeout_ms) * 1000000ULL;
+    if (TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
+                     nullptr, &t_ns, nullptr) < 0) return false;
     long rc = MsgSendv(impl_->coid, siov, s_cnt, riov, r_cnt);
     if (rc < 0) {
         if (errno == ESRCH || errno == EBADF || errno == ECONNRESET) disconnect();
         return false;
     }
-    if (resp_hdr.magic != ipc::kWireMagic || resp_hdr.payload_bytes > max_resp_bytes) return false;
+    if (rc < static_cast<long>(sizeof(resp_hdr)) || resp_hdr.magic != ipc::kWireMagic || resp_hdr.seq != seq ||
+        resp_hdr.payload_bytes > max_resp_bytes || (resp_hdr.payload_bytes && !resp_payload) ||
+        static_cast<uint64_t>(rc) != sizeof(resp_hdr) + resp_hdr.payload_bytes) {
+        disconnect();
+        return false;
+    }
     if (resp_hdr.payload_bytes > 0 && resp_payload != nullptr) {
-        if (ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32) return false;
+        if (ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32) {
+            disconnect();
+            return false;
+        }
     }
     return true;
 }
@@ -238,32 +270,34 @@ SharedStateRegion::~SharedStateRegion() {
 
 bool SharedStateRegion::open_or_create(const std::string& name, bool create_owner) {
     close();
-    std::string path = "/nereus_rt_" + ipc_namespace_prefix() + name;
-    int flags = create_owner ? (O_CREAT | O_RDWR) : O_RDWR;
-    int fd = shm_open(path.c_str(), flags, 0666);
+    const std::string path = "/nereus_rt_" + ipc_namespace_prefix() + name;
+    const int flags = O_RDWR | (create_owner ? O_CREAT | O_EXCL : 0);
+    const int fd = shm_open(path.c_str(), flags, 0600);
     if (fd < 0) return false;
-    size_t sz = sizeof(ipc::SharedTelemetryState);
-    if (create_owner) {
-        if (ftruncate(fd, static_cast<off_t>(sz)) != 0) {
-            ::close(fd);
-            return false;
-        }
-    }
-    void* addr = mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (addr == MAP_FAILED) {
+
+    const auto abandon = [&] {
         ::close(fd);
+        if (create_owner) shm_unlink(path.c_str());
         return false;
-    }
-    impl_ = new Impl();
-    impl_->fd = fd;
-    impl_->shm_name = path;
-    impl_->owner = create_owner;
-    ptr_ = static_cast<ipc::SharedTelemetryState*>(addr);
+    };
+    const size_t size = sizeof(ipc::SharedTelemetryState);
     if (create_owner) {
-        new (ptr_) ipc::SharedTelemetryState{};
-        ptr_->magic = ipc::kShmMagic;
-        ptr_->version = 2;
+        if (ftruncate(fd, static_cast<off_t>(size)) != 0) return abandon();
+    } else {
+        struct stat state{};
+        if (fstat(fd, &state) != 0 || state.st_size != static_cast<off_t>(size)) return abandon();
     }
+    void* view = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (view == MAP_FAILED) return abandon();
+    auto* region = static_cast<ipc::SharedTelemetryState*>(view);
+    if (create_owner) {
+        new (region) ipc::SharedTelemetryState{};
+    } else if (region->magic != ipc::kShmMagic || region->version != ipc::kShmVersion) {
+        munmap(view, size);
+        return abandon();
+    }
+    impl_ = new Impl{fd, path, create_owner};
+    ptr_ = region;
     return true;
 }
 

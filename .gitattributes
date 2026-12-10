@@ -1,0 +1,13 @@
+# Keep the frozen source, model and fixture bytes reproducible across Git checkouts.
+/CMakeLists.txt -text
+/CMakePresets.json -text
+/cmake/** -text
+/include/** -text
+/models/** -text
+/platform/** -text
+/src/** -text
+/visualization/** -text
+/benchmarks/** -text
+/tests/** -text
+/tools/** -text
+/validation/** -text

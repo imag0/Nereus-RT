@@ -7,6 +7,8 @@
 
 #include <atomic>
 #include <csignal>
+#include <cstdlib>
+#include <fstream>
 #include <memory>
 #include <string>
 
@@ -63,6 +65,12 @@ int main(int argc, char** argv) {
 
     auto req_ptr = std::make_unique<ipc::NeuralInferRequest>();
     auto resp_ptr = std::make_unique<ipc::NeuralInferResponse>();
+    std::ofstream timing;
+    if (const char* path = std::getenv("NEREUS_RT_NEURAL_TRACE")) {
+        timing.open(path, std::ios::app);
+        if (timing.tellp() == 0)
+            timing << "seq,start_ns,request_ns,relax_ns,causal_ns,covariance_ns,end_ns,reply_ns,reply_ok,fast,plan\n";
+    }
 
     while (!g_stop.load()) {
         if (shm.ptr()) {
@@ -73,7 +81,7 @@ int main(int argc, char** argv) {
             hb.service_ready_ns = ready_ns;
             hb.pid = platform::current_pid();
             hb.cycles_completed = cycles;
-            hb.timing = hist.compute_stats(100000.0);
+            hb.timing = hist.compute_stats(100000.0, 10);
         }
 
         ipc::WireHeader hdr{};
@@ -91,6 +99,7 @@ int main(int argc, char** argv) {
             auto& resp = *resp_ptr;
             resp = ipc::NeuralInferResponse{};
             resp.seq = req.seq;
+            uint64_t relax_end = t0, causal_end = t0, covariance_end = t0;
             if (neural.is_ready()) {
                 bool ood_abs = false;
                 resp.encoder = neural.run_encoder_seed(0, req.window);
@@ -98,6 +107,7 @@ int main(int argc, char** argv) {
                     0, req.window, false, nullptr,
                     resp.ood_dk, resp.ood_gate, ood_abs, &resp.encoder
                 );
+                if (timing) relax_end = platform::monotonic_now_ns();
                 resp.ood_abstain = ood_abs ? 1 : 0;
 
                 if (neural.c4_available() && neural.run_c4_steering(req.window, resp.c4_fc4, resp.steering_intent)) {
@@ -105,7 +115,7 @@ int main(int argc, char** argv) {
                     bool ens3_used = false;
                     resp.a5_traj = predictor.run_c4_ens3_hybrid(
                         req.window, resp.c4_fc4, req.fast_single_seed != 0,
-                        resp.ood_dk, resp.ood_gate, ood_abs, ens3_used
+                        resp.ood_dk, resp.ood_gate, ood_abs, ens3_used, &resp.encoder
                     );
                     resp.ens3_used = ens3_used ? 1 : 0;
                     resp.ood_abstain = ood_abs ? 1 : 0;
@@ -114,6 +124,7 @@ int main(int argc, char** argv) {
                     resp.ens3_used = 0;
                     resp.a5_traj = resp.a5_relax_traj;
                 }
+                if (timing) causal_end = platform::monotonic_now_ns();
 
                 auto gf = extract_causal_gating_features(
                     req.window.x0, req.window.ctrl0, req.window.backtest_err, req.window.ar0_abs,
@@ -127,12 +138,13 @@ int main(int argc, char** argv) {
                     resp.c4_used ? &resp.c4_fc4 : nullptr
                 );
                 resp.het_cov = neural.run_het_cov(hf, psi_hat);
+                if (timing) covariance_end = platform::monotonic_now_ns();
 
                 if (req.window.has_operational_plan && neural.e4_op_available() && !ood_abs && resp.ood_gate >= 0.05) {
                     double dk_e = 0.0, g_e = 1.0;
                     bool abs_e = false;
                     resp.e4_op_traj = predictor.run_e4_e1_operational(
-                        req.window, req.window.operational_controls, dk_e, g_e, abs_e
+                        req.window, req.window.operational_controls, dk_e, g_e, abs_e, &resp.encoder
                     );
                     resp.e4_op_used = 1;
                 } else {
@@ -140,13 +152,21 @@ int main(int argc, char** argv) {
                 }
                 resp.ok = 1;
             }
-            resp.infer_us = static_cast<double>(platform::monotonic_now_ns() - t0) / 1000.0;
+            const uint64_t end = platform::monotonic_now_ns();
+            resp.infer_us = static_cast<double>(end - t0) / 1000.0;
             hist.record_us(resp.infer_us);
             ++cycles;
 
             ipc::WireHeader rh = hdr;
             rh.msg_type = static_cast<uint16_t>(ipc::MsgType::NEURAL_INFER_RESP);
-            srv.reply(rhandle, rh, &resp, sizeof(resp));
+            const bool delivered = srv.reply(rhandle, rh, &resp, sizeof(resp));
+            if (timing) {
+                timing << req.seq << ',' << t0 << ',' << hdr.monotonic_ns << ',' << relax_end
+                    << ',' << causal_end << ',' << covariance_end << ',' << end << ','
+                    << platform::monotonic_now_ns() << ',' << delivered << ','
+                    << int(req.fast_single_seed) << ',' << int(resp.e4_op_used) << '\n';
+                timing.flush();
+            }
         } else {
             ipc::WireHeader rh = hdr;
             rh.msg_type = static_cast<uint16_t>(ipc::MsgType::PONG);

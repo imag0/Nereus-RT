@@ -1,9 +1,10 @@
-#include "nereus_rt/platform.hpp"
+#include "../ipc_deadline.hpp"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -19,36 +20,51 @@ std::string make_sock_path(const std::string& ep) {
     return "/tmp/nereus_rt_" + ipc_namespace_prefix() + ep + ".sock";
 }
 
-bool write_exact(int fd, const void* buf, size_t n) {
-    const auto* p = static_cast<const uint8_t*>(buf);
-    size_t sent = 0;
-    while (sent < n) {
-        ssize_t w = ::send(fd, p + sent, n - sent, MSG_NOSIGNAL);
-        if (w <= 0) {
-            if (w < 0 && errno == EINTR) continue;
-            return false;
-        }
-        sent += static_cast<size_t>(w);
+bool wait_ready(int fd, short events, uint64_t deadline) {
+    for (int remaining; (remaining = ipc_remaining_ms(deadline)) > 0;) {
+        pollfd waiter{fd, events, 0};
+        const int ready = poll(&waiter, 1, remaining);
+        if (ready > 0) return (waiter.revents & (events | POLLHUP | POLLERR)) != 0;
+        if (ready < 0 && errno == EINTR) continue;
+        if (ready < 0) return false;
+        break;
     }
-    return true;
+    errno = ETIMEDOUT;
+    return false;
 }
 
-bool read_exact(int fd, void* buf, size_t n, uint32_t timeout_ms) {
-    auto* p = static_cast<uint8_t*>(buf);
-    size_t got = 0;
-    uint64_t deadline = monotonic_now_ns() + static_cast<uint64_t>(timeout_ms) * 1000000ULL;
-    while (got < n) {
-        uint64_t now = monotonic_now_ns();
-        int rem = (now < deadline) ? static_cast<int>((deadline - now) / 1000000ULL + 1) : 0;
-        if (rem <= 0) return false;
-        struct pollfd pfd{fd, POLLIN, 0};
-        int pr = ::poll(&pfd, 1, rem);
-        if (pr <= 0) return false;
-        ssize_t r = ::recv(fd, p + got, n - got, 0);
-        if (r <= 0) return false;
-        got += static_cast<size_t>(r);
+bool write_exact(int fd, const void* buffer, size_t size, uint64_t deadline) {
+    const auto* bytes = static_cast<const uint8_t*>(buffer);
+    size_t sent = 0;
+    while (sent < size && ipc_remaining_ms(deadline) > 0) {
+        const ssize_t count = send(fd, bytes + sent, size - sent, MSG_DONTWAIT | MSG_NOSIGNAL);
+        if (count > 0) {
+            sent += static_cast<size_t>(count);
+        } else if (count < 0 && errno == EINTR) {
+            continue;
+        } else if (count >= 0 || (errno != EAGAIN && errno != EWOULDBLOCK) || !wait_ready(fd, POLLOUT, deadline)) {
+            return false;
+        }
     }
-    return true;
+    return sent == size && monotonic_now_ns() < deadline;
+}
+
+bool read_exact(int fd, void* buffer, size_t size, uint64_t deadline, size_t* received = nullptr) {
+    auto* bytes = static_cast<uint8_t*>(buffer);
+    size_t have = 0;
+    while (have < size && wait_ready(fd, POLLIN, deadline)) {
+        const ssize_t count = recv(fd, bytes + have, size - have, MSG_DONTWAIT);
+        if (count > 0) {
+            have += static_cast<size_t>(count);
+            if (received) *received = have;
+        } else if (count < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)) {
+            continue;
+        } else {
+            if (count == 0) errno = ECONNRESET;
+            return false;
+        }
+    }
+    return have == size && monotonic_now_ns() < deadline;
 }
 
 }  // namespace
@@ -68,7 +84,7 @@ bool IpcServer::bind(const std::string& endpoint_name) {
     std::string sp = make_sock_path(endpoint_name);
     ::unlink(sp.c_str());
 
-    int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     if (fd < 0) return false;
 
     struct sockaddr_un addr{};
@@ -102,33 +118,28 @@ bool IpcServer::receive(
     int64_t& out_reply_handle
 ) {
     if (!impl_ || impl_->listen_fd < 0) return false;
-    uint64_t deadline = monotonic_now_ns() + static_cast<uint64_t>(timeout_ms) * 1000000ULL;
-
+    const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     if (impl_->client_fd < 0) {
-        struct pollfd pfd{impl_->listen_fd, POLLIN, 0};
-        if (::poll(&pfd, 1, static_cast<int>(timeout_ms)) <= 0) return false;
-        impl_->client_fd = ::accept(impl_->listen_fd, nullptr, nullptr);
+        if (!wait_ready(impl_->listen_fd, POLLIN, deadline)) return false;
+        impl_->client_fd = accept4(impl_->listen_fd, nullptr, nullptr, SOCK_CLOEXEC);
         if (impl_->client_fd < 0) return false;
     }
 
-    uint64_t now = monotonic_now_ns();
-    uint32_t rem_ms = (now < deadline) ? static_cast<uint32_t>((deadline - now) / 1000000ULL + 1) : 1;
-    if (!read_exact(impl_->client_fd, &out_hdr, sizeof(out_hdr), rem_ms)) {
+    const auto discard = [&] {
         ::close(impl_->client_fd);
         impl_->client_fd = -1;
         return false;
+    };
+    size_t header_bytes = 0;
+    if (!read_exact(impl_->client_fd, &out_hdr, sizeof(out_hdr), deadline, &header_bytes)) {
+        if (header_bytes == 0 && errno == ETIMEDOUT) return false;
+        return discard();
     }
-    if (out_hdr.magic != ipc::kWireMagic || out_hdr.payload_bytes > max_payload) return false;
-    if (out_hdr.payload_bytes > 0 && payload_buf != nullptr) {
-        now = monotonic_now_ns();
-        rem_ms = (now < deadline) ? static_cast<uint32_t>((deadline - now) / 1000000ULL + 1) : 1;
-        if (!read_exact(impl_->client_fd, payload_buf, out_hdr.payload_bytes, rem_ms)) {
-            ::close(impl_->client_fd);
-            impl_->client_fd = -1;
-            return false;
-        }
-        if (ipc::crc32_ieee(payload_buf, out_hdr.payload_bytes) != out_hdr.crc32) return false;
-    }
+    if (out_hdr.magic != ipc::kWireMagic || out_hdr.payload_bytes > max_payload ||
+        (out_hdr.payload_bytes && !payload_buf)) return discard();
+    if (out_hdr.payload_bytes != 0 &&
+        (!read_exact(impl_->client_fd, payload_buf, out_hdr.payload_bytes, deadline) ||
+         ipc::crc32_ieee(payload_buf, out_hdr.payload_bytes) != out_hdr.crc32)) return discard();
     out_reply_handle = static_cast<int64_t>(impl_->client_fd);
     return true;
 }
@@ -140,16 +151,17 @@ bool IpcServer::reply(
     size_t payload_bytes
 ) {
     int fd = static_cast<int>(reply_handle);
-    if (fd < 0) return false;
+    if (!impl_ || fd < 0 || fd != impl_->client_fd || payload_bytes > UINT32_MAX || (payload_bytes && !payload)) return false;
+    const uint64_t deadline = ipc_deadline_ns(50);
     ipc::WireHeader out = hdr;
     out.magic = ipc::kWireMagic;
     out.payload_bytes = static_cast<uint32_t>(payload_bytes);
     out.crc32 = (payload && payload_bytes > 0) ? ipc::crc32_ieee(payload, payload_bytes) : 0u;
-    if (!write_exact(fd, &out, sizeof(out))) return false;
-    if (payload && payload_bytes > 0) {
-        if (!write_exact(fd, payload, payload_bytes)) return false;
-    }
-    return true;
+    if (write_exact(fd, &out, sizeof(out), deadline) &&
+        (!payload_bytes || write_exact(fd, payload, payload_bytes, deadline))) return true;
+    ::close(impl_->client_fd);
+    impl_->client_fd = -1;
+    return false;
 }
 
 struct IpcClient::Impl {
@@ -163,22 +175,29 @@ IpcClient::~IpcClient() {
 bool IpcClient::connect(const std::string& endpoint_name, uint32_t timeout_ms) {
     disconnect();
     std::string sp = make_sock_path(endpoint_name);
-    uint64_t deadline = monotonic_now_ns() + static_cast<uint64_t>(timeout_ms) * 1000000ULL;
+    const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     while (true) {
-        int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+        int fd = ::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
         if (fd >= 0) {
             struct sockaddr_un addr{};
             addr.sun_family = AF_UNIX;
             std::snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", sp.c_str());
-            if (::connect(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) == 0) {
+            bool connected = ::connect(fd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) == 0;
+            if (!connected && (errno == EINPROGRESS || errno == EINTR) && wait_ready(fd, POLLOUT, deadline)) {
+                int error = 0;
+                socklen_t size = sizeof(error);
+                connected = getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &size) == 0 && error == 0;
+            }
+            if (connected) {
                 impl_ = new Impl();
                 impl_->fd = fd;
                 return true;
             }
             ::close(fd);
         }
-        if (monotonic_now_ns() >= deadline) return false;
-        sleep_ms(2);
+        const int remaining = ipc_remaining_ms(deadline);
+        if (remaining == 0) return false;
+        sleep_ms(std::min(remaining, 2));
     }
 }
 
@@ -204,7 +223,8 @@ bool IpcClient::send_receive(
     size_t max_resp_bytes,
     uint32_t timeout_ms
 ) {
-    if (!is_connected()) return false;
+    if (!is_connected() || req_bytes > UINT32_MAX || (req_bytes && !req_payload)) return false;
+    const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     ipc::WireHeader hdr;
     hdr.magic = ipc::kWireMagic;
     hdr.msg_type = static_cast<uint16_t>(type);
@@ -214,15 +234,16 @@ bool IpcClient::send_receive(
     hdr.seq = seq;
     hdr.monotonic_ns = monotonic_now_ns();
 
-    if (!write_exact(impl_->fd, &hdr, sizeof(hdr))) { disconnect(); return false; }
-    if (req_payload && req_bytes > 0) {
-        if (!write_exact(impl_->fd, req_payload, req_bytes)) { disconnect(); return false; }
-    }
-    if (!read_exact(impl_->fd, &resp_hdr, sizeof(resp_hdr), timeout_ms)) { disconnect(); return false; }
-    if (resp_hdr.magic != ipc::kWireMagic || resp_hdr.payload_bytes > max_resp_bytes) return false;
-    if (resp_hdr.payload_bytes > 0 && resp_payload != nullptr) {
-        if (!read_exact(impl_->fd, resp_payload, resp_hdr.payload_bytes, timeout_ms)) { disconnect(); return false; }
-        if (ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32) return false;
+    if (!write_exact(impl_->fd, &hdr, sizeof(hdr), deadline) ||
+        (req_bytes && !write_exact(impl_->fd, req_payload, req_bytes, deadline)) ||
+        !read_exact(impl_->fd, &resp_hdr, sizeof(resp_hdr), deadline) ||
+        resp_hdr.magic != ipc::kWireMagic || resp_hdr.seq != seq || resp_hdr.payload_bytes > max_resp_bytes ||
+        (resp_hdr.payload_bytes && !resp_payload) ||
+        (resp_hdr.payload_bytes &&
+         (!read_exact(impl_->fd, resp_payload, resp_hdr.payload_bytes, deadline) ||
+          ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32))) {
+        disconnect();
+        return false;
     }
     return true;
 }
@@ -245,26 +266,34 @@ SharedStateRegion::~SharedStateRegion() {
 
 bool SharedStateRegion::open_or_create(const std::string& name, bool create_owner) {
     close();
-    std::string path = "/nereus_rt_" + ipc_namespace_prefix() + name;
-    int flags = create_owner ? (O_CREAT | O_RDWR) : O_RDWR;
-    int fd = shm_open(path.c_str(), flags, 0666);
+    const std::string path = "/nereus_rt_" + ipc_namespace_prefix() + name;
+    const int flags = O_RDWR | (create_owner ? O_CREAT | O_EXCL : 0);
+    const int fd = shm_open(path.c_str(), flags, 0600);
     if (fd < 0) return false;
-    size_t sz = sizeof(ipc::SharedTelemetryState);
+
+    const auto abandon = [&] {
+        ::close(fd);
+        if (create_owner) shm_unlink(path.c_str());
+        return false;
+    };
+    const size_t size = sizeof(ipc::SharedTelemetryState);
     if (create_owner) {
-        if (ftruncate(fd, static_cast<off_t>(sz)) != 0) { ::close(fd); return false; }
+        if (ftruncate(fd, static_cast<off_t>(size)) != 0) return abandon();
+    } else {
+        struct stat state{};
+        if (fstat(fd, &state) != 0 || state.st_size != static_cast<off_t>(size)) return abandon();
     }
-    void* addr = mmap(nullptr, sz, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (addr == MAP_FAILED) { ::close(fd); return false; }
-    impl_ = new Impl();
-    impl_->fd = fd;
-    impl_->shm_name = path;
-    impl_->owner = create_owner;
-    ptr_ = static_cast<ipc::SharedTelemetryState*>(addr);
+    void* view = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (view == MAP_FAILED) return abandon();
+    auto* region = static_cast<ipc::SharedTelemetryState*>(view);
     if (create_owner) {
-        new (ptr_) ipc::SharedTelemetryState{};
-        ptr_->magic = ipc::kShmMagic;
-        ptr_->version = 2;
+        new (region) ipc::SharedTelemetryState{};
+    } else if (region->magic != ipc::kShmMagic || region->version != ipc::kShmVersion) {
+        munmap(view, size);
+        return abandon();
     }
+    impl_ = new Impl{fd, path, create_owner};
+    ptr_ = region;
     return true;
 }
 

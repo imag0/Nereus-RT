@@ -48,11 +48,18 @@ bool invert_small(int m, const double A_in[3][3], double A_inv[3][3]) {
     return false;
 }
 
-bool channel_fresh(const SensorChannelObservation& obs, double now_s, double ttl_s) {
-    return obs.present && obs.valid &&
-           std::isfinite(obs.acquisition_s) && std::isfinite(obs.receipt_s) &&
-           (now_s >= obs.receipt_s) && ((now_s - obs.receipt_s) <= ttl_s) &&
-           ((now_s - obs.acquisition_s) <= ttl_s * 2.0);
+bool channel_fresh(const SensorChannelObservation& obs, double now_s, double ttl_s, size_t dimensions) {
+    if (!(obs.present && obs.valid && std::isfinite(obs.acquisition_s) && std::isfinite(obs.receipt_s) &&
+          obs.acquisition_s <= obs.receipt_s && now_s >= obs.receipt_s &&
+          now_s - obs.receipt_s <= ttl_s && now_s - obs.acquisition_s <= ttl_s * 2.0)) {
+        return false;
+    }
+    for (size_t i = 0; i < dimensions; ++i) {
+        if (!std::isfinite(obs.value[i]) || !std::isfinite(obs.variance[i]) || obs.variance[i] < 0.0) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool is_new_seq(ChannelTracker& ch, double acq_s, uint32_t seq) {
@@ -226,10 +233,10 @@ void DisturbanceObserverEKF::propagate(double target_time_s, const Control4& ctr
 }
 
 bool DisturbanceObserverEKF::try_bootstrap(double now_s) {
-    bool has_pos = channel_fresh(pend_pos_, now_s, cfg_.ttl_s);
-    bool has_hdg = channel_fresh(pend_hdg_, now_s, cfg_.ttl_s);
-    bool has_bv = channel_fresh(pend_bvel_, now_s, cfg_.ttl_s);
-    bool has_gv = channel_fresh(pend_gvel_, now_s, cfg_.ttl_s);
+    bool has_pos = channel_fresh(pend_pos_, now_s, cfg_.ttl_s, 2);
+    bool has_hdg = channel_fresh(pend_hdg_, now_s, cfg_.ttl_s, 1);
+    bool has_bv = channel_fresh(pend_bvel_, now_s, cfg_.ttl_s, 2);
+    bool has_gv = channel_fresh(pend_gvel_, now_s, cfg_.ttl_s, 2);
     if (!has_pos || !has_hdg || (!has_bv && !has_gv)) return false;
 
     double psi = pend_hdg_.value[0];
@@ -242,7 +249,8 @@ bool DisturbanceObserverEKF::try_bootstrap(double now_s) {
         u = vb[0];
         v = vb[1];
     }
-    double r = channel_fresh(pend_rot_, now_s, cfg_.ttl_s) ? pend_rot_.value[0] : 0.0;
+    const bool has_rot = channel_fresh(pend_rot_, now_s, cfg_.ttl_s, 1);
+    double r = has_rot ? pend_rot_.value[0] : 0.0;
     auto off = body_to_earth_vel({vessel_.sensor_forward, vessel_.sensor_starboard}, psi);
     State9 x0{
         pend_pos_.value[0] - off[0],
@@ -267,7 +275,7 @@ bool DisturbanceObserverEKF::try_bootstrap(double now_s) {
     ch_hdg_.seen = true; ch_hdg_.last_acq_s = pend_hdg_.acquisition_s; ch_hdg_.last_seq = pend_hdg_.sequence;
     if (has_bv) { ch_bvel_.seen = true; ch_bvel_.last_acq_s = pend_bvel_.acquisition_s; ch_bvel_.last_seq = pend_bvel_.sequence; }
     if (has_gv) { ch_gvel_.seen = true; ch_gvel_.last_acq_s = pend_gvel_.acquisition_s; ch_gvel_.last_seq = pend_gvel_.sequence; }
-    if (channel_fresh(pend_rot_, now_s, cfg_.ttl_s)) {
+    if (has_rot) {
         ch_rot_.seen = true; ch_rot_.last_acq_s = pend_rot_.acquisition_s; ch_rot_.last_seq = pend_rot_.sequence;
     }
     return true;
@@ -424,7 +432,7 @@ bool DisturbanceObserverEKF::kalman_update(
 }
 
 bool DisturbanceObserverEKF::observe_position(const SensorChannelObservation& obs, const Control4& ctrl, double receipt_now_s) {
-    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s)) { ch_pos_.stale = true; return false; }
+    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s, 2)) { ch_pos_.stale = true; return false; }
     if (!is_new_seq(ch_pos_, obs.acquisition_s, obs.sequence)) return false;
     if (!initialized_) { pend_pos_ = obs; return try_bootstrap(receipt_now_s); }
     if (obs.acquisition_s < time_s_) return false;
@@ -448,7 +456,7 @@ bool DisturbanceObserverEKF::observe_position(const SensorChannelObservation& ob
 }
 
 bool DisturbanceObserverEKF::observe_heading(const SensorChannelObservation& obs, const Control4& ctrl, double receipt_now_s) {
-    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s)) { ch_hdg_.stale = true; return false; }
+    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s, 1)) { ch_hdg_.stale = true; return false; }
     if (!is_new_seq(ch_hdg_, obs.acquisition_s, obs.sequence)) return false;
     if (!initialized_) { pend_hdg_ = obs; return try_bootstrap(receipt_now_s); }
     if (obs.acquisition_s < time_s_) return false;
@@ -463,7 +471,7 @@ bool DisturbanceObserverEKF::observe_heading(const SensorChannelObservation& obs
 }
 
 bool DisturbanceObserverEKF::observe_rot(const SensorChannelObservation& obs, const Control4& ctrl, double receipt_now_s) {
-    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s)) { ch_rot_.stale = true; return false; }
+    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s, 1)) { ch_rot_.stale = true; return false; }
     if (!is_new_seq(ch_rot_, obs.acquisition_s, obs.sequence)) return false;
     if (!initialized_) { pend_rot_ = obs; return try_bootstrap(receipt_now_s); }
     if (obs.acquisition_s < time_s_) return false;
@@ -478,7 +486,7 @@ bool DisturbanceObserverEKF::observe_rot(const SensorChannelObservation& obs, co
 }
 
 bool DisturbanceObserverEKF::observe_body_velocity(const SensorChannelObservation& obs, const Control4& ctrl, double receipt_now_s) {
-    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s)) { ch_bvel_.stale = true; return false; }
+    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s, 2)) { ch_bvel_.stale = true; return false; }
     if (!is_new_seq(ch_bvel_, obs.acquisition_s, obs.sequence)) return false;
     if (!initialized_) { pend_bvel_ = obs; return try_bootstrap(receipt_now_s); }
     if (obs.acquisition_s < time_s_) return false;
@@ -493,7 +501,7 @@ bool DisturbanceObserverEKF::observe_body_velocity(const SensorChannelObservatio
 }
 
 bool DisturbanceObserverEKF::observe_ground_velocity(const SensorChannelObservation& obs, const Control4& ctrl, double receipt_now_s) {
-    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s)) { ch_gvel_.stale = true; return false; }
+    if (!channel_fresh(obs, receipt_now_s, cfg_.ttl_s, 2)) { ch_gvel_.stale = true; return false; }
     if (!is_new_seq(ch_gvel_, obs.acquisition_s, obs.sequence)) return false;
     if (!initialized_) { pend_gvel_ = obs; return try_bootstrap(receipt_now_s); }
     if (obs.acquisition_s < time_s_) return false;
@@ -554,9 +562,9 @@ EstimatedVesselState DisturbanceObserverEKF::process_snapshot(const TelemetrySna
     last_ctrl_ = snap.actuators;
 
     // 1. Sensor disagreement detection between GNSS ground velocity and Speed-Log+Gyro (latched across 5Hz/50Hz inter-sample ticks)
-    if (snap.gnss_vel_earth.present && snap.gnss_vel_earth.valid &&
-        snap.speed_log_body.present && snap.speed_log_body.valid &&
-        snap.gyro_heading.present && snap.gyro_heading.valid) {
+    if (channel_fresh(snap.gnss_vel_earth, now_s, cfg_.ttl_s, 2) &&
+        channel_fresh(snap.speed_log_body, now_s, cfg_.ttl_s, 2) &&
+        channel_fresh(snap.gyro_heading, now_s, cfg_.ttl_s, 1)) {
         auto log_en = body_to_earth_vel(
             {snap.speed_log_body.value[0], snap.speed_log_body.value[1]},
             snap.gyro_heading.value[0]

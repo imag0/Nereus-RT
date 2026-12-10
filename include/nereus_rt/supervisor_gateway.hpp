@@ -10,6 +10,7 @@
 
 #include <array>
 #include <atomic>
+#include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -82,6 +83,10 @@ public:
     size_t event_count = 0;
     uint64_t next_event_id = 1;
     std::atomic<bool> running{true};
+    std::mutex gateway_mu;
+    std::condition_variable gateway_idle;
+    size_t gateway_tasks = 0;
+    std::vector<uintptr_t> gateway_clients;
     bool kill_neural_requested = false;
     bool kill_predictor_requested = false;
 
@@ -96,5 +101,6 @@ public:
 
 /** Start non-blocking HTTP server thread on bind_port (returns false on socket failure). */
 bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port);
+void stop_http_gateway(SupervisorContext& ctx);
 
 }  // namespace nereus_rt

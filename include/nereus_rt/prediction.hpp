@@ -43,6 +43,7 @@ public:
     void clear();
     void push(const CausalSample& s);
     size_t size() const { return count_; }
+    double oldest_time_s() const { return count_ == 0 ? 0.0 : at(0).time_s; }
 
     /** Extract multi-scale tensors, nu_kin, backtest_err, and kinematics at current head (optionally anchored to 10Hz live_head). */
     bool build_window(
@@ -111,7 +112,8 @@ public:
         double& out_ood_dk,
         double& out_ood_gate,
         bool& out_ood_abstain,
-        bool& out_ens3_used
+        bool& out_ens3_used,
+        const EncoderOutput* seed_zero_encoder = nullptr
     ) const;
 
     /** V4.1 E4_E1_operational Bezier-4 physics modulation rollout (strictly plan-conditioned, segregated from causal). */
@@ -120,7 +122,8 @@ public:
         const Controls120& fc_op,
         double& out_ood_dk,
         double& out_ood_gate,
-        bool& out_ood_abstain
+        bool& out_ood_abstain,
+        const EncoderOutput* seed_zero_encoder = nullptr
     ) const;
 
     /** Assemble hybrid / fallback own-ship prediction from shared precomputed neural or physics components. */

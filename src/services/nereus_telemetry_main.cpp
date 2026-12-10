@@ -100,13 +100,9 @@ int main(int argc, char** argv) {
                     applied_route_seq = faults.route_edit_seq;
                 }
                 if (faults.nav_mode == NavOperatingMode::EXPERIMENTAL_AVOIDANCE) {
-                    for (int tries = 0; tries < 3; ++tries) {
-                        uint64_t a1 = __atomic_load_n(&shm.ptr()->avoid_seq, __ATOMIC_ACQUIRE);
-                        if (a1 & 1ULL) continue;
-                        exp_copy = shm.ptr()->latest_avoidance_plan;
-                        uint64_t a2 = __atomic_load_n(&shm.ptr()->avoid_seq, __ATOMIC_ACQUIRE);
-                        if (a1 == a2) { exp_ptr = &exp_copy; break; }
-                    }
+                    if (ipc::read_snapshot(shm.ptr()->avoid_seq, shm.ptr()->latest_avoidance_plan, exp_copy) &&
+                        exp_copy.reset_epoch == faults.reset_epoch)
+                        exp_ptr = &exp_copy;
                 }
             }
 
@@ -128,7 +124,6 @@ int main(int argc, char** argv) {
                 applied_epoch = faults.reset_epoch;
                 applied_scenario = faults.scenario_name;
                 shm.ptr()->route_plan = gen.route_plan();
-                shm.ptr()->latest_avoidance_plan = CandidateManoeuvrePlan{};
             }
             s.monotonic_ns = platform::monotonic_now_ns();
             {
@@ -136,7 +131,7 @@ int main(int argc, char** argv) {
                 latest = s;
             }
             if (shm.ptr()) {
-                shm.ptr()->latest_telemetry = s;
+                ipc::publish_snapshot(shm.ptr()->seq, shm.ptr()->latest_telemetry, s);
                 auto& hb = shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::TELEMETRY)];
                 hb.service_id = static_cast<uint8_t>(ipc::ServiceId::TELEMETRY);
                 hb.healthy = 1;
@@ -144,7 +139,7 @@ int main(int argc, char** argv) {
                 hb.service_ready_ns = ready_ns;
                 hb.pid = platform::current_pid();
                 hb.cycles_completed = ++cycles;
-                hb.timing = hist.compute_stats(20000.0);
+                hb.timing = hist.compute_stats(20000.0, 25);
             }
             double us = static_cast<double>(platform::monotonic_now_ns() - t0) / 1000.0;
             hist.record_us(us);

@@ -13,10 +13,6 @@
 namespace nereus_rt {
 namespace {
 
-inline double elapsed_us_since(const std::chrono::steady_clock::time_point& t0) {
-    return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-}
-
 struct RouteSimLeg {
     double a_e = 0.0, a_n = 0.0;
     double b_e = 0.0, b_n = 0.0;
@@ -392,6 +388,10 @@ StrategicNavigator::StrategicNavigator(const StrategicPlannerConfig& cfg)
     prefix_pool_.reserve(128);
     depth_pool_.reserve(512);
     challenger_pool_.reserve(24);
+}
+
+double StrategicNavigator::elapsed_us_since(std::chrono::steady_clock::time_point start) const {
+    return std::chrono::duration<double, std::micro>(cfg_.budget_clock() - start).count();
 }
 
 struct StrategicNavigator::PersistentWorkerPool {
@@ -977,6 +977,7 @@ HelmfishEvalReport StrategicNavigator::evaluate_sequence_internal(
     double eval_anchor_t = 60.0;
 
     double path_len_m = 0.0;
+    double swept_heading_rad = 0.0;
     double max_xte = std::abs(cur_xte);
     double int_xte = 0.0;
     double max_corr_excess = std::max(0.0, std::abs(cur_xte) - cur_xtd_lim);
@@ -1061,6 +1062,7 @@ HelmfishEvalReport StrategicNavigator::evaluate_sequence_internal(
             sim_n += step_n;
             path_len_m += std::hypot(step_e, step_n);
             sim_psi = wrap_pi(sim_psi + r_mid * h);
+            swept_heading_rad += std::abs(r_mid * h);
         }
 
         // Update route projection at grid point cur_t for XTE / corridor / recovery metrics
@@ -1320,7 +1322,9 @@ HelmfishEvalReport StrategicNavigator::evaluate_sequence_internal(
         : ((rep.corridor_excess_m / xtd_ref) * corr_w * 0.72 + (rep.corridor_violation_s / 42.0) * (0.42 * corr_w));
     double norm_extra_dist = (rep.extra_distance_m / std::max(80.0, cfg_.own_loa_m * 2.0)) * (dense_field ? 0.45 : (convoy_field ? 0.55 : 0.60));
     double norm_delay = (rep.voyage_delay_s / 30.0) * (dense_field ? 0.65 : (convoy_field ? 0.75 : 0.80));
-    double dpsi_ratio = sum_abs_dpsi / (40.0 * kPi / 180.0);
+    // The open-water detour penalty includes the implicit turn back toward the route.
+    // The congested-water objective continues to charge explicit command changes.
+    double dpsi_ratio = (seq.is_no_action ? 0.0 : swept_heading_rad) / (40.0 * kPi / 180.0);
     double norm_hdg = dense_field
         ? ((sum_abs_dpsi / (0.5 * kPi)) * 0.90)
         : (convoy_field
@@ -1545,7 +1549,7 @@ void StrategicNavigator::evaluate_candidate_batch(
             return;
         }
     }
-    auto t_start_b = std::chrono::steady_clock::now();
+    auto t_start_b = cfg_.budget_clock();
     for (size_t i = 0; i < nb; ++i) {
         if (time_limit_us > 0.0 && i > 0 && elapsed_us_since(t_start_b) >= time_limit_us) {
             break;
@@ -1579,7 +1583,7 @@ CandidateManoeuvrePlan StrategicNavigator::evaluate(
     size_t hazard_zone_count,
     const VoyagePlan* voyage_plan
 ) {
-    auto t_start = std::chrono::steady_clock::now();
+    auto t_start = cfg_.budget_clock();
     CandidateManoeuvrePlan plan;
     plan.tick_seq = tick_seq;
     plan.state_snapshot_id = tick_seq;
@@ -2290,6 +2294,10 @@ CandidateManoeuvrePlan StrategicNavigator::evaluate(
                     // Promote verified superior challenger atomically!
                     if (ang_diff > 0.24 || spd_diff > 0.20) {
                         ++switch_count_;
+                    }
+                    // Track all heading changes subject to the 16 s hysteresis,
+                    // including trims below the reporting threshold for a switch.
+                    if (ang_diff > 0.14 || spd_diff > 0.20) {
                         last_switch_time_s_ = sim_time_s;
                     }
                     ++current_plan_id_;
@@ -3008,25 +3016,25 @@ CandidateManoeuvrePlan StrategicNavigator::evaluate(
                              std::abs(wrap_pi(seg0.abs_heading_rad - committed_abs_hdg_rad_)) > 0.24 ||
                              std::abs(seg0.speed_scale - committed_speed_scale_) > 0.20;
     emergency_action_active_ = false;
+    // A verified replacement may only change timing or later legs. Install the
+    // complete continuation even when its first command is below the switch threshold.
     if (meaningful_change) {
         if (!was_inactive) ++switch_count_;
-        ++current_plan_id_;
         ++replan_count_;
-        committed_seq_ = best.seq;
-        current_seg_idx_ = 0;
         commit_start_s_ = sim_time_s;
-        segment_start_s_ = sim_time_s;
         last_switch_time_s_ = sim_time_s;
-        committed_abs_hdg_rad_ = seg0.abs_heading_rad;
-        committed_rel_offset_rad_ = seg0.course_offset_rad;
-        committed_speed_scale_ = seg0.speed_scale;
-        committed_speed_mps_ = seg0.speed_mps;
-        committed_hold_s_ = seg0.duration_s;
-        emergency_relaxed_used_ = used_relaxed;
-        state_ = AvoidanceState::COMMIT;
-    } else {
-        state_ = AvoidanceState::EXECUTE;
     }
+    ++current_plan_id_;
+    committed_seq_ = best.seq;
+    current_seg_idx_ = 0;
+    segment_start_s_ = sim_time_s;
+    committed_abs_hdg_rad_ = seg0.abs_heading_rad;
+    committed_rel_offset_rad_ = seg0.course_offset_rad;
+    committed_speed_scale_ = seg0.speed_scale;
+    committed_speed_mps_ = seg0.speed_mps;
+    committed_hold_s_ = seg0.duration_s;
+    emergency_relaxed_used_ = used_relaxed;
+    state_ = meaningful_change ? AvoidanceState::COMMIT : AvoidanceState::EXECUTE;
     blocking_id_ = best.report.blocker_id;
     last_rem_manoeuvrability_ = best.report.remaining_manoeuvrability;
     last_entrapment_risk_ = best.report.entrapment_risk;

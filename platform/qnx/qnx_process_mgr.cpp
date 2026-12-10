@@ -1,4 +1,4 @@
-#include "nereus_rt/platform.hpp"
+#include "../posix_process_lifecycle.hpp"
 
 #include <signal.h>
 #include <spawn.h>
@@ -33,29 +33,6 @@ bool spawn_service_process(
     out_proc.os_handle = static_cast<int64_t>(pid);
     out_proc.running = true;
     return true;
-}
-
-bool is_process_alive(ChildProcessHandle& proc) {
-    if (!proc.running || proc.pid == 0) return false;
-    int status = 0;
-    pid_t r = waitpid(static_cast<pid_t>(proc.pid), &status, WNOHANG);
-    if (r == 0) return true;
-    proc.running = false;
-    return false;
-}
-
-bool terminate_process_hard(ChildProcessHandle& proc) {
-    if (proc.pid == 0) return false;
-    int rc = kill(static_cast<pid_t>(proc.pid), SIGKILL);
-    int status = 0;
-    waitpid(static_cast<pid_t>(proc.pid), &status, 0);
-    proc.running = false;
-    return rc == 0;
-}
-
-void close_process_handle(ChildProcessHandle& proc) {
-    proc.running = false;
-    proc.os_handle = -1;
 }
 
 }  // namespace nereus_rt::platform

@@ -21,6 +21,26 @@ inline double finite_or_zero(double x) {
     return std::isfinite(x) ? x : 0.0;
 }
 
+CausalSample interpolate_history(const CausalSample& older, const CausalSample& newer, double time_s) {
+    if (time_s <= older.time_s) return older;
+    if (time_s >= newer.time_s) return newer;
+    const double alpha = (time_s - older.time_s) / (newer.time_s - older.time_s);
+    CausalSample sample = older;
+    sample.time_s = time_s;
+    sample.east = std::lerp(older.east, newer.east, alpha);
+    sample.north = std::lerp(older.north, newer.north, alpha);
+    sample.psi = wrap_pi(older.psi + alpha * wrap_pi(newer.psi - older.psi));
+    sample.u = std::lerp(older.u, newer.u, alpha);
+    sample.v = std::lerp(older.v, newer.v, alpha);
+    sample.r = std::lerp(older.r, newer.r, alpha);
+    for (size_t i = 0; i < sample.ctrl.size(); ++i)
+        sample.ctrl[i] = std::lerp(older.ctrl[i], newer.ctrl[i], alpha);
+    sample.wind_valid = older.wind_valid && newer.wind_valid;
+    for (size_t i = 0; i < sample.wind_en.size(); ++i)
+        sample.wind_en[i] = std::lerp(older.wind_en[i], newer.wind_en[i], alpha);
+    return sample;
+}
+
 Trajectory120 blend_b3(
     const std::array<const Trajectory120*, 6>& stack,
     const std::array<double, 24>& weights_4x6
@@ -98,63 +118,75 @@ bool CausalHistoryRing::build_window(
     win = NeuralInputWindow{};
     const auto& ring_last = at(count_ - 1);
     const auto& eff_head = (live_head != nullptr) ? *live_head : ring_last;
-    const auto& last = ring_last;
     win.x0 = {eff_head.east, eff_head.north, eff_head.psi, eff_head.u, eff_head.v, eff_head.r};
     win.d0 = d0_ekf;
     win.ctrl0 = eff_head.ctrl;
     win.wind_en = eff_head.wind_en;
     win.wind_valid = eff_head.wind_valid ? 1.0 : 0.0;
 
-    // Velocity finite difference anchored to >= 0.85s ring baseline + quadratic acceleration fit
-    const auto& prev_ring = at(count_ - 2);
-    const auto& fd_ref = (live_head && (eff_head.time_s - ring_last.time_s) >= 0.85) ? ring_last : prev_ring;
-    double dt_fd = std::max(0.5, eff_head.time_s - fd_ref.time_s);
-    win.ve0_fd = (eff_head.east - fd_ref.east) / dt_fd;
-    win.vn0_fd = (eff_head.north - fd_ref.north) / dt_fd;
+    // Sample causal observations on the grid the TCN expects. The same grid
+    // gives the derivative and backtest features a stable time basis.
+    std::array<CausalSample, 120> samples;
+    samples.back() = eff_head;
+    size_t unread = count_;
+    const CausalSample* newer = &eff_head;
+    while (unread > 0 && at(unread - 1).time_s >= eff_head.time_s) --unread;
+    for (int row = 118; row >= 0; --row) {
+        const double time_s = eff_head.time_s - (119 - row);
+        while (unread > 1 && at(unread - 1).time_s > time_s) newer = &at(--unread);
+        samples[row] = unread > 0 ? interpolate_history(at(unread - 1), *newer, time_s) : eff_head;
+    }
 
-    size_t k_start = (count_ > 13) ? (count_ - 13) : 0;
-    size_t k_len = count_ - k_start;
-    if (k_len >= 4) {
-        double A[3][3]{};
-        Vec3 bx{}, by{};
-        for (size_t i = 0; i < k_len; ++i) {
-            const auto& si = at(k_start + i);
-            double t1 = si.time_s - last.time_s;
-            double t2 = 0.5 * t1 * t1;
-            double col[3] = {1.0, t1, t2};
-            for (int r = 0; r < 3; ++r) {
-                for (int c = 0; c < 3; ++c) A[r][c] += col[r] * col[c];
-                bx[r] += col[r] * si.east;
-                by[r] += col[r] * si.north;
+    win.ve0_fd = eff_head.east - samples[118].east;
+    win.vn0_fd = eff_head.north - samples[118].north;
+    const double history_s = eff_head.time_s - at(0).time_s;
+    double fit[3][3]{}, heading_fit[3][3]{};
+    Vec3 east{}, north{}, heading{};
+    double sw = 0.0, st = 0.0, stt = 0.0, su = 0.0, sv = 0.0, stu = 0.0, stv = 0.0;
+    double angle = 0.0, newer_heading = eff_head.psi;
+    for (int lag = 0; lag <= 12; ++lag) {
+        const auto& sample = samples[119 - lag];
+        const double weight = clamp_val(history_s + 1.0 - lag, 0.0, 1.0);
+        // The first partially supported row carries the oldest observed pose.
+        // Fit it at its observation time, as the backtest does.
+        const double t = sample.time_s - eff_head.time_s;
+        const double basis[3] = {1.0, t, 0.5 * t * t};
+        angle += wrap_pi(sample.psi - newer_heading);
+        newer_heading = sample.psi;
+        for (int i = 0; i < 3; ++i) {
+            const double b = weight * basis[i];
+            east[i] += b * (sample.east - eff_head.east);
+            north[i] += b * (sample.north - eff_head.north);
+            if (lag <= 10) heading[i] += b * angle;
+            for (int j = 0; j < 3; ++j) {
+                fit[i][j] += b * basis[j];
+                if (lag <= 10) heading_fit[i][j] += b * basis[j];
             }
         }
-        A[0][0] += 1e-6; A[1][1] += 1e-4; A[2][2] += 1.0;
-        auto scx = solve_spd_3x3(A, bx);
-        auto scy = solve_spd_3x3(A, by);
-        win.ve0_acc = scx[1];
-        win.vn0_acc = scy[1];
-        win.ax0 = clamp_val(scx[2], -0.25, 0.25);
-        win.ay0 = clamp_val(scy[2], -0.25, 0.25);
-    } else {
-        win.ve0_acc = win.ve0_fd;
-        win.vn0_acc = win.vn0_fd;
-    }
-
-    // 10s linear trend for nu_kin (0.2s over 60s -> 300 steps)
-    double u_slope = 0.0, v_slope = 0.0;
-    if (count_ >= 4) {
-        size_t lo10 = (count_ > 11) ? (count_ - 11) : 0;
-        size_t n10 = count_ - lo10;
-        double t10[12]{}, u10[12]{}, v10[12]{};
-        for (size_t i = 0; i < n10 && i < 12; ++i) {
-            const auto& s = at(lo10 + i);
-            t10[i] = s.time_s - last.time_s;
-            u10[i] = s.u;
-            v10[i] = s.v;
+        if (lag <= 10) {
+            sw += weight;
+            st += weight * t;
+            stt += weight * t * t;
+            su += weight * sample.u;
+            sv += weight * sample.v;
+            stu += weight * t * sample.u;
+            stv += weight * t * sample.v;
         }
-        u_slope = polyfit_small(t10, u10, n10, 1)[1];
-        v_slope = polyfit_small(t10, v10, n10, 1)[1];
     }
+    fit[0][0] += 1e-6;
+    fit[1][1] += 1e-4;
+    fit[2][2] += 1.0;
+    heading_fit[2][2] += 1.0;
+    const auto acc_e = solve_spd_3x3(fit, east);
+    const auto acc_n = solve_spd_3x3(fit, north);
+    win.ve0_acc = acc_e[1];
+    win.vn0_acc = acc_n[1];
+    win.ax0 = clamp_val(acc_e[2], -0.25, 0.25);
+    win.ay0 = clamp_val(acc_n[2], -0.25, 0.25);
+    win.ar0_abs = std::abs(solve_spd_3x3(heading_fit, heading)[2]);
+    const double denom = std::max(1e-6, sw * stt - st * st);
+    const double u_slope = (sw * stu - st * su) / denom;
+    const double v_slope = (sw * stv - st * sv) / denom;
     win.nu_kin_steps = 300;
     double uk = eff_head.u, vk = eff_head.v, rk = eff_head.r;
     for (int k = 0; k < 300; ++k) {
@@ -167,33 +199,19 @@ bool CausalHistoryRing::build_window(
         win.nu_kin[k * 3 + 2] = rk;
     }
 
-    // Causal backtest error once >= 5s history accumulated (scaled cleanly to 10s horizon)
-    if (count_ >= 5) {
-        size_t span_n = std::min<size_t>(11, count_);
-        size_t start_i = count_ - span_n;
-        const auto& s0 = at(start_i);
+    // Grow backtest support with available time. The first partial interval
+    // begins at the earliest known observation rather than a synthetic pose.
+    const double span = std::min(10.0, history_s);
+    const double confidence = clamp_val((span - 3.0) / 2.0, 0.0, 1.0);
+    if (confidence > 0.0) {
+        const size_t start_i = 119 - static_cast<size_t>(std::ceil(span));
+        const auto& s0 = samples[start_i];
         State6 xb{s0.east, s0.north, s0.psi, s0.u, s0.v, s0.r};
-        for (size_t k = start_i; k < count_ - 1; ++k) {
-            double seg_dt = clamp_val(at(k + 1).time_s - at(k).time_s, 0.1, 2.0);
-            xb = base_imex_step(vp, xb, at(k).ctrl, seg_dt, d0_ekf);
+        for (size_t k = start_i; k < samples.size() - 1; ++k) {
+            const double dt = samples[k + 1].time_s - samples[k].time_s;
+            if (dt > 1e-9) xb = base_imex_step(vp, xb, samples[k].ctrl, dt, d0_ekf);
         }
-        double total_span = std::max(1.0, last.time_s - s0.time_s);
-        win.backtest_err = std::hypot(xb[0] - last.east, xb[1] - last.north) * (10.0 / total_span);
-    }
-    if (count_ >= 4) {
-        size_t n_use = std::min<size_t>(11, count_);
-        double tau11[11]{}, psi_raw[11]{}, psi_u[11]{};
-        for (size_t i = 0; i < n_use; ++i) {
-            const auto& s = at(count_ - n_use + i);
-            tau11[i] = s.time_s - at(count_ - 1).time_s;
-            psi_raw[i] = s.psi;
-        }
-        unwrap_angles(psi_raw, psi_u, n_use);
-        auto qh = polyfit_small(tau11, psi_u, n_use, 2);
-        win.ar0_abs = std::abs(2.0 * qh[2]);
-    } else {
-        double dt_span = std::max(1.0, last.time_s - at(0).time_s);
-        win.ar0_abs = std::abs(last.r - at(0).r) / dt_span;
+        win.backtest_err = confidence * std::hypot(xb[0] - eff_head.east, xb[1] - eff_head.north) * (10.0 / span);
     }
 
     win.ood_feats = extract_ood_state_features(win.x0, win.ctrl0, win.backtest_err, win.ar0_abs);
@@ -235,27 +253,10 @@ bool CausalHistoryRing::build_window(
     fill_branch(300, 10, 30, win.ms_momentum.data(), 2);
     fill_branch(1800, 30, 60, win.ms_persistent.data(), 3);
 
-    // Build full 120x13 causal history sequence ending at eff_head (left zero-padded when < 120 s)
-    std::fill(win.hist_seq.begin(), win.hist_seq.end(), 0.0f);
-    std::array<const CausalSample*, 120> seq_pts{};
-    int m_len = 0;
-    if (live_head != nullptr && (eff_head.time_s - ring_last.time_s) >= 0.5) {
-        int r_take = static_cast<int>(std::min<size_t>(119, count_));
-        size_t r_start = count_ - static_cast<size_t>(r_take);
-        for (int i = 0; i < r_take; ++i) seq_pts[i] = &at(r_start + static_cast<size_t>(i));
-        seq_pts[r_take] = &eff_head;
-        m_len = r_take + 1;
-    } else {
-        int r_take = static_cast<int>(std::min<size_t>(120, count_));
-        size_t r_start = count_ - static_cast<size_t>(r_take);
-        for (int i = 0; i < r_take; ++i) seq_pts[i] = &at(r_start + static_cast<size_t>(i));
-        if (r_take > 0) seq_pts[r_take - 1] = &eff_head;
-        m_len = r_take;
-    }
-    int pad_left = 120 - m_len;
-    for (int j = 0; j < m_len; ++j) {
-        const CausalSample& s = *seq_pts[j];
-        const CausalSample& sprev = (j > 0) ? *seq_pts[j - 1] : s;
+    // Repeated earliest samples preserve the existing training-time cold padding.
+    for (int j = 0; j < 120; ++j) {
+        const CausalSample& s = samples[j];
+        const CausalSample& sprev = (j > 0) ? samples[j - 1] : s;
         double d_rps = (j > 0) ? (s.ctrl[1] - sprev.ctrl[1]) : 0.0;
         double az_m = 0.5 * (s.ctrl[2] + s.ctrl[3]);
         double az_mp = 0.5 * (sprev.ctrl[2] + sprev.ctrl[3]);
@@ -271,18 +272,10 @@ bool CausalHistoryRing::build_window(
             d_az / 0.2,
             wu / 15.0, wv / 15.0
         };
-        int row_idx = pad_left + j;
         for (int c = 0; c < 12; ++c) {
-            win.hist_seq[row_idx * 13 + c] = static_cast<float>(clamp_val(finite_or_zero(hrow[c]), -10.0, 10.0));
+            win.hist_seq[j * 13 + c] = static_cast<float>(clamp_val(finite_or_zero(hrow[c]), -10.0, 10.0));
         }
-        win.hist_seq[row_idx * 13 + 12] = 1.0f;
-    }
-    // Replicate earliest causal observation across leading startup slots (< 120s) so Conv1D/TCN
-    // encoders do not react to an artificial zero-to-cruise step transient during initial warmup.
-    if (m_len > 0 && pad_left > 0) {
-        for (int r = 0; r < pad_left; ++r) {
-            std::copy_n(&win.hist_seq[pad_left * 13], 13, &win.hist_seq[r * 13]);
-        }
+        win.hist_seq[j * 13 + 12] = 1.0f;
     }
     for (int c = 0; c < 13; ++c) win.hist_seq_last64[c] = static_cast<double>(win.hist_seq[119 * 13 + c]);
     return true;
@@ -577,11 +570,12 @@ Trajectory120 TrajectoryPredictor::run_c4_ens3_hybrid(
     double& out_ood_dk,
     double& out_ood_gate,
     bool& out_ood_abstain,
-    bool& out_ens3_used
+    bool& out_ens3_used,
+    const EncoderOutput* seed_zero_encoder
 ) const {
     if (single_seed_fast || !neural_ || !neural_->ens3_available()) {
         out_ens3_used = false;
-        return run_a5_hybrid_seed(0, win, true, &fc_c4, out_ood_dk, out_ood_gate, out_ood_abstain, nullptr);
+        return run_a5_hybrid_seed(0, win, true, &fc_c4, out_ood_dk, out_ood_gate, out_ood_abstain, seed_zero_encoder);
     }
     out_ens3_used = true;
     std::array<Trajectory120, 3> seeds_out{};
@@ -590,7 +584,8 @@ Trajectory120 TrajectoryPredictor::run_c4_ens3_hybrid(
     for (int s = 0; s < 3; ++s) {
         double dk_s = 0.0, gt_s = 1.0;
         bool abs_s = false;
-        seeds_out[static_cast<size_t>(s)] = run_a5_hybrid_seed(s, win, true, &fc_c4, dk_s, gt_s, abs_s, nullptr);
+        seeds_out[static_cast<size_t>(s)] = run_a5_hybrid_seed(
+            s, win, true, &fc_c4, dk_s, gt_s, abs_s, s == 0 ? seed_zero_encoder : nullptr);
         if (s == 0) {
             dk = dk_s;
             gt = gt_s;
@@ -624,14 +619,14 @@ Trajectory120 TrajectoryPredictor::run_e4_e1_operational(
     const Controls120& fc_op,
     double& out_ood_dk,
     double& out_ood_gate,
-    bool& out_ood_abstain
+    bool& out_ood_abstain,
+    const EncoderOutput* seed_zero_encoder
 ) const {
     if (!neural_ || !neural_->is_ready() || !neural_->e4_op_available()) {
-        return run_a5_hybrid_seed(0, win, true, &fc_op, out_ood_dk, out_ood_gate, out_ood_abstain, nullptr);
+        return run_a5_hybrid_seed(0, win, true, &fc_op, out_ood_dk, out_ood_gate, out_ood_abstain, seed_zero_encoder);
     }
 
-    neural_->ood_gate().evaluate(win.ood_feats, out_ood_gate, out_ood_dk, out_ood_abstain);
-    EncoderOutput enc = neural_->run_encoder_seed(0, win);
+    const EncoderOutput enc = seed_zero_encoder ? *seed_zero_encoder : neural_->run_encoder_seed(0, win);
     Trajectory120 base_op = run_a5_hybrid_seed(0, win, true, &fc_op, out_ood_dk, out_ood_gate, out_ood_abstain, &enc);
 
     std::array<double, 180 * 12> z_sub{};

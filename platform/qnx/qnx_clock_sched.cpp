@@ -79,15 +79,16 @@ bool pin_thread_cpu(uint32_t cpu_mask) {
 }
 
 bool drop_excess_privileges() {
-    // QNX 8.0 least-privilege confinement: allow real-time scheduling, public channels, and shm;
-    // lock down unrelated root abilities.
+    // POSIX shared memory uses an fd-backed mapping. Physical memory access
+    // is unnecessary here. Other inherited abilities are outside this policy.
     int rc = procmgr_ability(
         0,
         PROCMGR_ADN_ROOT | PROCMGR_AOP_ALLOW | PROCMGR_AID_PRIORITY,
         PROCMGR_ADN_ROOT | PROCMGR_AOP_ALLOW | PROCMGR_AID_PUBLIC_CHANNEL,
-        PROCMGR_ADN_ROOT | PROCMGR_AOP_ALLOW | PROCMGR_AID_MEM_PHYS,
+        PROCMGR_ADN_ROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_MEM_PHYS,
         PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AID_PRIORITY,
         PROCMGR_ADN_NONROOT | PROCMGR_AOP_ALLOW | PROCMGR_AID_PUBLIC_CHANNEL,
+        PROCMGR_ADN_NONROOT | PROCMGR_AOP_DENY | PROCMGR_AOP_LOCK | PROCMGR_AOP_INHERIT_YES | PROCMGR_AID_MEM_PHYS,
         PROCMGR_AID_EOL
     );
     return rc == EOK;

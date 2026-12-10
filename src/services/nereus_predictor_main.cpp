@@ -11,7 +11,10 @@
 #include <atomic>
 #include <cmath>
 #include <csignal>
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
+#include <iomanip>
 #include <memory>
 #include <string>
 #include <thread>
@@ -37,6 +40,16 @@ double cadence_hz_for_risk(RiskTier r, bool adaptive) {
 int main(int argc, char** argv) {
     std::signal(SIGINT, on_sig);
     std::signal(SIGTERM, on_sig);
+    std::ofstream epoch_trace;
+    if (const char* path = std::getenv("NEREUS_RT_EPOCH_TRACE")) {
+        epoch_trace.open(path);
+        epoch_trace << "epoch,cycle,now_ns,tele_epoch,tele_tick,tele_ns,est_epoch,est_tick,est_ns,sim_s,"
+            "ring,tier,flags,rmse,overall_rmse,east,north,heading,surge,sway,yaw,du,dv,dr,fd_e,fd_n,"
+            "ood_gate,b3_cv,b3_ctrv,b3_physics,b3_hybrid,e60,n60,raw_e60,raw_n60,c4_rps,c4_az,"
+            "built_window,history_span_s,fit_e,fit_n,ax,ay,ar_abs,backtest,ood_dk,wind_valid,"
+            "az,rps,left_az,right_az\n"
+            << std::setprecision(17);
+    }
 
     std::string cfg_path = "models/griffith_runtime_config.json";
     for (int i = 1; i < argc; ++i) {
@@ -68,7 +81,11 @@ int main(int argc, char** argv) {
     platform::IpcClient neural_cli;
 
     auto bundle_ptr = std::make_unique<ipc::PredictionBundle>();
-    auto prev_bundle_ptr = std::make_unique<ipc::PredictionBundle>();
+    auto prev_targets = std::make_unique<VesselPredictionResult[]>(kMaxVessels);
+    uint32_t prev_target_count = 0;
+    std::vector<std::pair<uint32_t, uint32_t>> prev_id_map;
+    prev_id_map.reserve(kMaxVessels);
+    auto risk_snapshot = std::make_unique<ipc::CollisionRiskBundle>();
     auto req_ptr = std::make_unique<ipc::NeuralInferRequest>();
     auto resp_ptr = std::make_unique<ipc::NeuralInferResponse>();
     auto win_ptr = std::make_unique<NeuralInputWindow>();
@@ -92,6 +109,7 @@ int main(int argc, char** argv) {
     double prev_own_sim_s = -1.0;
 
     auto est_ptr = std::make_unique<EstimatedVesselState>();
+    EstimatedVesselState last_estimate{};
     auto snap_ptr = std::make_unique<TelemetrySnapshot>();
     auto own_pred_ptr = std::make_unique<VesselPredictionResult>();
     auto cv_ptr = std::make_unique<Trajectory120>();
@@ -111,7 +129,8 @@ int main(int argc, char** argv) {
             ring.clear();
             tracker_ptr->reset();
             for (auto& tp : bundle_ptr->target_preds) tp = VesselPredictionResult{};
-            prev_bundle_ptr = std::make_unique<ipc::PredictionBundle>();
+            prev_target_count = 0;
+            last_estimate = EstimatedVesselState{};
             scheduler = RiskAdaptiveScheduler{};
             own_ood_abstain_latched = false;
             tier4_reenter_streak = 0;
@@ -124,7 +143,7 @@ int main(int argc, char** argv) {
         pol.adaptive_enabled = (faults.adaptive_scheduling_enabled != 0);
         scheduler.set_policy(pol);
 
-        if (!est_cli.is_connected()) est_cli.connect("est_svc", 40);
+        if (!est_cli.is_connected()) est_cli.connect("est_svc", 4);
         EstimatedVesselState& est = *est_ptr;
         est = EstimatedVesselState{};
         ipc::WireHeader est_hdr{};
@@ -133,17 +152,27 @@ int main(int argc, char** argv) {
             static_cast<uint16_t>(ipc::ServiceId::PREDICTOR),
             cycle, nullptr, 0, est_hdr, &est, sizeof(est), 18
         );
-        if (!got_est && shm.ptr()) {
-            est = shm.ptr()->latest_est;
+        if (got_est && est_hdr.msg_type == static_cast<uint16_t>(ipc::MsgType::ESTIMATED_STATE) &&
+            est_hdr.seq == cycle && est_hdr.payload_bytes == sizeof(est)) {
+            last_estimate = est;
+        } else {
+            est = last_estimate;
             got_est = (est.initialized != 0);
         }
 
         TelemetrySnapshot& snap = *snap_ptr;
         snap = TelemetrySnapshot{};
-        if (shm.ptr()) snap = shm.ptr()->latest_telemetry;
+        const bool got_telemetry = shm.ptr() &&
+            ipc::read_snapshot(shm.ptr()->seq, shm.ptr()->latest_telemetry, snap);
+        if (!got_telemetry) snap = TelemetrySnapshot{};
 
         CausalSample live_sample{};
-        bool have_live = (got_est && est.initialized && est.reset_epoch == active_epoch && snap.reset_epoch == active_epoch);
+        const uint64_t sample_now = platform::monotonic_now_ns();
+        const bool same_epoch = got_telemetry && est.reset_epoch == active_epoch && snap.reset_epoch == active_epoch;
+        const bool inputs_stale = got_est && est.initialized && same_epoch &&
+            (!live_timestamp_is_fresh(est.monotonic_ns, sample_now) ||
+             !live_timestamp_is_fresh(snap.monotonic_ns, sample_now));
+        const bool have_live = got_est && est.initialized && same_epoch && !inputs_stale;
         if (have_live) {
             live_sample = CausalSample{
                 est.sim_time_s, est.state9[0], est.state9[1], est.state9[2],
@@ -163,10 +192,12 @@ int main(int argc, char** argv) {
 
         VesselPredictionResult& own_pred = *own_pred_ptr;
         own_pred = VesselPredictionResult{};
+        if (inputs_stale) own_pred.validity_bits |= ValidityBit::STALE_OUTPUT;
         bundle_ptr->has_layer_trajs = 0;
         bundle_ptr->has_plan_cond_traj = 0;
-        if (have_live &&
-            ring.build_window(mcfg.vessel, {est.state9[6], est.state9[7], est.state9[8]}, *win_ptr, &live_sample)) {
+        const bool built_window = have_live &&
+            ring.build_window(mcfg.vessel, {est.state9[6], est.state9[7], est.state9[8]}, *win_ptr, &live_sample);
+        if (built_window) {
             if (snap.operational_plan_valid && faults.enable_plan_conditioned_preview) {
                 win_ptr->has_operational_plan = true;
                 win_ptr->operational_controls = snap.operational_plan;
@@ -199,7 +230,7 @@ int main(int argc, char** argv) {
                         static_cast<uint16_t>(ipc::ServiceId::PREDICTOR),
                         cycle, req_ptr.get(), sizeof(*req_ptr), nh, resp_ptr.get(), sizeof(*resp_ptr), 28
                     );
-                    if (rpc_ok && resp_ptr->ok) {
+                    if (rpc_ok && ipc::valid_neural_reply(nh, *resp_ptr, cycle)) {
                         neural_ok = true;
                     }
                 }
@@ -276,17 +307,40 @@ int main(int argc, char** argv) {
                 cont_rmse = overall_cont_rmse;
             }
         }
+        if (epoch_trace && active_epoch > 1 && (!have_live || est.sim_time_s <= 6.0)) {
+            epoch_trace << active_epoch << ',' << cycle << ',' << platform::monotonic_now_ns()
+                << ',' << snap.reset_epoch << ',' << snap.tick_seq << ',' << snap.monotonic_ns
+                << ',' << est.reset_epoch << ',' << est.tick_seq << ',' << est.monotonic_ns
+                << ',' << est.sim_time_s << ',' << ring.size() << ',' << int(own_pred.tier_used)
+                << ',' << own_pred.validity_bits << ',' << cont_rmse << ',' << overall_cont_rmse;
+            for (double value : est.state9) epoch_trace << ',' << value;
+            epoch_trace << ',' << win_ptr->ve0_fd << ',' << win_ptr->vn0_fd << ',' << own_pred.ood_gate
+                << ',' << own_pred.b3_model_shares[0] << ',' << own_pred.b3_model_shares[1]
+                << ',' << own_pred.b3_model_shares[3] << ',' << own_pred.b3_model_shares[4]
+                << ',' << own_pred.trajectory[59 * 6] << ',' << own_pred.trajectory[59 * 6 + 1]
+                << ',' << bundle_ptr->own_hybrid_raw_traj[59 * 6] << ',' << bundle_ptr->own_hybrid_raw_traj[59 * 6 + 1]
+                << ',' << resp_ptr->c4_fc4[59 * 4 + 1] << ',' << resp_ptr->c4_fc4[59 * 4 + 2]
+                << ',' << built_window << ',' << (built_window ? est.sim_time_s - ring.oldest_time_s() : 0.0)
+                << ',' << win_ptr->ve0_acc << ',' << win_ptr->vn0_acc << ',' << win_ptr->ax0 << ',' << win_ptr->ay0
+                << ',' << win_ptr->ar0_abs << ',' << win_ptr->backtest_err << ',' << own_pred.ood_dk
+                << ',' << win_ptr->wind_valid;
+            for (double value : win_ptr->ctrl0) epoch_trace << ',' << value;
+            epoch_trace << '\n';
+            epoch_trace.flush();
+        }
         prev_own_pred = own_pred;
         prev_own_sim_s = est.sim_time_s;
 
         // Read coherent collision risks for risk-adaptive scheduling
-        if (shm.ptr()) {
-            const auto& rsk = shm.ptr()->latest_risks;
-            scheduler.update_risks(rsk.risks, rsk.target_count);
+        if (shm.ptr() && ipc::read_snapshot(shm.ptr()->risk_seq, shm.ptr()->latest_risks, *risk_snapshot) &&
+            risk_snapshot->reset_epoch == active_epoch &&
+            live_timestamp_is_fresh(risk_snapshot->monotonic_ns, platform::monotonic_now_ns())) {
+            scheduler.update_risks(risk_snapshot->risks,
+                std::min<uint32_t>(risk_snapshot->target_count, kMaxVessels));
         }
 
         // Skip publishing cross-epoch transitional bundles while telemetry/estimator catch up to active_epoch
-        if (have_live || !got_est || !est.initialized) {
+        if (have_live || inputs_stale || !got_est || !est.initialized) {
             bundle_ptr->tick_seq = have_live ? est.tick_seq : 0;
             bundle_ptr->prediction_seq = pred_seq_counter;
             bundle_ptr->reset_epoch = have_live ? est.reset_epoch : active_epoch;
@@ -326,11 +380,10 @@ int main(int argc, char** argv) {
                 );
             }
 
-            std::vector<std::pair<uint32_t, uint32_t>> prev_id_map;
-            prev_id_map.reserve(prev_bundle_ptr->target_count);
-            for (uint32_t pj = 0; pj < prev_bundle_ptr->target_count && pj < kMaxVessels; ++pj) {
-                if (prev_bundle_ptr->target_preds[pj].valid) {
-                    prev_id_map.emplace_back(prev_bundle_ptr->target_preds[pj].vessel_id, pj);
+            prev_id_map.clear();
+            for (uint32_t pj = 0; pj < prev_target_count; ++pj) {
+                if (prev_targets[pj].valid) {
+                    prev_id_map.emplace_back(prev_targets[pj].vessel_id, pj);
                 }
             }
             std::sort(prev_id_map.begin(), prev_id_map.end(), [](const auto& a, const auto& b) {
@@ -350,7 +403,7 @@ int main(int argc, char** argv) {
                 auto it = std::lower_bound(prev_id_map.begin(), prev_id_map.end(), tv.vessel_id,
                                            [](const auto& kv, uint32_t vid) { return kv.first < vid; });
                 if (it != prev_id_map.end() && it->first == tv.vessel_id) {
-                    prev_tp_ptr = &prev_bundle_ptr->target_preds[it->second];
+                    prev_tp_ptr = &prev_targets[it->second];
                 }
                 bool cache_valid = (prev_tp_ptr != nullptr);
                 if (dec.run_this_cycle || !cache_valid) {
@@ -367,29 +420,32 @@ int main(int argc, char** argv) {
                 if (bundle_ptr->target_preds[i].tier_used == PredictionTier::TIER4_HYBRID_PH_V3) ++neural_eval_cnt;
             }
             bundle_ptr->neural_active_count = neural_eval_cnt;
-            *prev_bundle_ptr = *bundle_ptr;
+            prev_target_count = bundle_ptr->target_count;
+            std::copy_n(bundle_ptr->target_preds, prev_target_count, prev_targets.get());
             if (any_shed) bundle_ptr->own_pred.validity_bits |= ValidityBit::DEADLINE_SHEDDING;
             bundle_ptr->tier_switch_count = own_tier_switches + scheduler.tier_switch_count();
 
             double cycle_us = static_cast<double>(platform::monotonic_now_ns() - t_cycle0) / 1000.0;
             hist.record_us(cycle_us);
-            bundle_ptr->cycle_timing = hist.compute_stats(100000.0);
+            bundle_ptr->cycle_timing = hist.compute_stats(100000.0, 10);
             bundle_ptr->monotonic_ns = platform::monotonic_now_ns();
 
             if (shm.ptr()) {
-                uint64_t cur_seq = __atomic_load_n(&shm.ptr()->pred_seq, __ATOMIC_RELAXED);
-                __atomic_store_n(&shm.ptr()->pred_seq, cur_seq + 1ULL, __ATOMIC_RELEASE);
-                shm.ptr()->latest_predictions = *bundle_ptr;
-                __atomic_store_n(&shm.ptr()->pred_seq, cur_seq + 2ULL, __ATOMIC_RELEASE);
+                ipc::publish_snapshot(shm.ptr()->pred_seq, shm.ptr()->latest_predictions, *bundle_ptr);
+                if (have_live) {
+                    shm.ptr()->resource_status.publish({bundle_ptr->tick_seq, est.monotonic_ns, bundle_ptr->sim_time_s,
+                        bundle_ptr->target_count, faults.gnss_denied, faults.neural_fault, bundle_ptr->cycle_timing.p99_us});
+                }
             }
         } else {
             double cycle_us = static_cast<double>(platform::monotonic_now_ns() - t_cycle0) / 1000.0;
             hist.record_us(cycle_us);
-            bundle_ptr->cycle_timing = hist.compute_stats(100000.0);
+            bundle_ptr->cycle_timing = hist.compute_stats(100000.0, 10);
             bundle_ptr->monotonic_ns = platform::monotonic_now_ns();
         }
 
         if (shm.ptr()) {
+            if (!have_live) shm.ptr()->resource_status.publish({});
             auto& hb = shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::PREDICTOR)];
             hb.service_id = static_cast<uint8_t>(ipc::ServiceId::PREDICTOR);
             hb.healthy = 1;

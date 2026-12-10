@@ -175,6 +175,7 @@ inline std::vector<std::string> split_command_args(const std::string& args) {
     return out;
 }
 bool is_process_alive(ChildProcessHandle& proc);
+bool request_process_stop(ChildProcessHandle& proc);
 bool terminate_process_hard(ChildProcessHandle& proc);
 void close_process_handle(ChildProcessHandle& proc);
 

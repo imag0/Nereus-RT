@@ -40,26 +40,28 @@ bool spawn_service_process(
 
 bool is_process_alive(ChildProcessHandle& proc) {
     if (!proc.running || proc.os_handle == -1) return false;
-    HANDLE h = reinterpret_cast<HANDLE>(proc.os_handle);
-    DWORD code = 0;
-    if (!GetExitCodeProcess(h, &code)) {
+    const DWORD wait = WaitForSingleObject(reinterpret_cast<HANDLE>(proc.os_handle), 0);
+    if (wait == WAIT_OBJECT_0) {
         proc.running = false;
         return false;
     }
-    if (code != STILL_ACTIVE) {
-        proc.running = false;
-        return false;
-    }
+    if (wait != WAIT_TIMEOUT) log_rt_event("PROCESS", 2, "Could not query child handle");
     return true;
 }
 
+bool request_process_stop(ChildProcessHandle&) {
+    // The existing Win32 worker processes do not expose a shutdown signal.
+    return false;
+}
+
 bool terminate_process_hard(ChildProcessHandle& proc) {
-    if (proc.os_handle == -1) return false;
+    if (!is_process_alive(proc)) return !proc.running;
     HANDLE h = reinterpret_cast<HANDLE>(proc.os_handle);
-    BOOL ok = TerminateProcess(h, 9);
-    WaitForSingleObject(h, 500);
+    if (GetProcessId(h) != proc.pid) return false;
+    if (!TerminateProcess(h, 9)) return !is_process_alive(proc);
+    if (WaitForSingleObject(h, 500) != WAIT_OBJECT_0) return false;
     proc.running = false;
-    return ok != 0;
+    return true;
 }
 
 void close_process_handle(ChildProcessHandle& proc) {
@@ -68,6 +70,7 @@ void close_process_handle(ChildProcessHandle& proc) {
         proc.os_handle = -1;
     }
     proc.running = false;
+    proc.pid = 0;
 }
 
 }  // namespace nereus_rt::platform

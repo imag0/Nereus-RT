@@ -1,4 +1,4 @@
-#include "nereus_rt/platform.hpp"
+#include "../ipc_deadline.hpp"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -21,36 +21,66 @@ std::string make_shm_name(const std::string& name) {
     return "Local\\nereus_rt_shm_" + ipc_namespace_prefix() + name;
 }
 
-bool write_exact(HANDLE h, const void* buf, size_t n) {
-    const auto* p = static_cast<const uint8_t*>(buf);
+template <typename Start>
+bool pipe_operation(HANDLE pipe, uint64_t deadline, DWORD& transferred, Start start, bool accept_existing = false) {
+    transferred = 0;
+    if (ipc_remaining_ms(deadline) == 0) {
+        SetLastError(ERROR_TIMEOUT);
+        return false;
+    }
+    OVERLAPPED operation{};
+    operation.hEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+    if (!operation.hEvent) return false;
+
+    const bool immediate = start(operation);
+    DWORD error = immediate ? ERROR_SUCCESS : GetLastError();
+    if (immediate) {
+        if (!GetOverlappedResult(pipe, &operation, &transferred, FALSE)) error = GetLastError();
+    } else if (error == ERROR_PIPE_CONNECTED && accept_existing) {
+        error = ERROR_SUCCESS;
+    } else if (error == ERROR_IO_PENDING) {
+        if (WaitForSingleObject(operation.hEvent, static_cast<DWORD>(ipc_remaining_ms(deadline))) == WAIT_OBJECT_0) {
+            error = GetOverlappedResult(pipe, &operation, &transferred, FALSE) ? ERROR_SUCCESS : GetLastError();
+        } else {
+            CancelIoEx(pipe, &operation);
+            // Cancellation is asynchronous. Keep the event, OVERLAPPED and buffer
+            // alive until the local pipe operation has completed or been canceled.
+            GetOverlappedResult(pipe, &operation, &transferred, TRUE);
+            error = ERROR_TIMEOUT;
+        }
+    }
+    CloseHandle(operation.hEvent);
+    if (error == ERROR_SUCCESS && monotonic_now_ns() >= deadline) error = ERROR_TIMEOUT;
+    SetLastError(error);
+    return error == ERROR_SUCCESS;
+}
+
+bool write_exact(HANDLE pipe, const void* buffer, size_t size, uint64_t deadline) {
+    const auto* bytes = static_cast<const uint8_t*>(buffer);
     size_t sent = 0;
-    while (sent < n) {
-        DWORD w = 0;
-        DWORD chunk = static_cast<DWORD>(std::min<size_t>(n - sent, 65536));
-        if (!WriteFile(h, p + sent, chunk, &w, nullptr) || w == 0) return false;
-        sent += w;
+    while (sent < size) {
+        DWORD transferred;
+        const auto chunk = static_cast<DWORD>(std::min<size_t>(size - sent, 65536));
+        if (!pipe_operation(pipe, deadline, transferred, [&](OVERLAPPED& operation) {
+                return WriteFile(pipe, bytes + sent, chunk, nullptr, &operation) != FALSE;
+            }) || transferred == 0) return false;
+        sent += transferred;
     }
     return true;
 }
 
-bool read_exact(HANDLE h, void* buf, size_t n, uint32_t timeout_ms) {
-    auto* p = static_cast<uint8_t*>(buf);
-    size_t got = 0;
-    uint64_t deadline = monotonic_now_ns() + static_cast<uint64_t>(timeout_ms) * 1000000ULL;
-    while (got < n) {
-        DWORD avail = 0;
-        if (!PeekNamedPipe(h, nullptr, 0, nullptr, &avail, nullptr)) {
-            return false;
-        }
-        if (avail == 0) {
-            if (monotonic_now_ns() >= deadline) return false;
-            Sleep(1);
-            continue;
-        }
-        DWORD r = 0;
-        DWORD want = static_cast<DWORD>(std::min<size_t>(n - got, avail));
-        if (!ReadFile(h, p + got, want, &r, nullptr) || r == 0) return false;
-        got += r;
+bool read_exact(HANDLE pipe, void* buffer, size_t size, uint64_t deadline, size_t* received = nullptr) {
+    auto* bytes = static_cast<uint8_t*>(buffer);
+    size_t have = 0;
+    while (have < size) {
+        DWORD transferred;
+        const auto chunk = static_cast<DWORD>(std::min<size_t>(size - have, 65536));
+        const bool ok = pipe_operation(pipe, deadline, transferred, [&](OVERLAPPED& operation) {
+            return ReadFile(pipe, bytes + have, chunk, nullptr, &operation) != FALSE;
+        });
+        have += transferred;
+        if (received) *received = have;
+        if (!ok || transferred == 0) return false;
     }
     return true;
 }
@@ -61,7 +91,6 @@ struct IpcServer::Impl {
     std::string pipe_name;
     HANDLE listen_pipe = INVALID_HANDLE_VALUE;
     HANDLE client_pipe = INVALID_HANDLE_VALUE;
-    std::vector<uint8_t> scratch;
 
     HANDLE create_instance() const {
         return CreateNamedPipeA(
@@ -115,56 +144,32 @@ bool IpcServer::receive(
     int64_t& out_reply_handle
 ) {
     if (!impl_) return false;
-    uint64_t deadline = monotonic_now_ns() + static_cast<uint64_t>(timeout_ms) * 1000000ULL;
-
+    const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     if (impl_->client_pipe == INVALID_HANDLE_VALUE) {
-        OVERLAPPED ov{};
-        ov.hEvent = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-        BOOL ok = ConnectNamedPipe(impl_->listen_pipe, &ov);
-        if (!ok) {
-            DWORD err = GetLastError();
-            if (err == ERROR_IO_PENDING) {
-                DWORD wait_res = WaitForSingleObject(ov.hEvent, timeout_ms);
-                if (wait_res != WAIT_OBJECT_0) {
-                    CancelIo(impl_->listen_pipe);
-                    CloseHandle(ov.hEvent);
-                    return false;
-                }
-            } else if (err != ERROR_PIPE_CONNECTED) {
-                CloseHandle(ov.hEvent);
-                return false;
-            }
+        DWORD transferred;
+        if (!pipe_operation(impl_->listen_pipe, deadline, transferred, [&](OVERLAPPED& operation) {
+                return ConnectNamedPipe(impl_->listen_pipe, &operation) != FALSE;
+            }, true)) {
+            DisconnectNamedPipe(impl_->listen_pipe);
+            return false;
         }
-        CloseHandle(ov.hEvent);
         impl_->client_pipe = impl_->listen_pipe;
     }
-
-    uint64_t now = monotonic_now_ns();
-    uint32_t rem_ms = (now < deadline) ? static_cast<uint32_t>((deadline - now) / 1000000ULL + 1) : 1;
-    if (!read_exact(impl_->client_pipe, &out_hdr, sizeof(out_hdr), rem_ms)) {
-        DWORD err = GetLastError();
-        if (err == ERROR_BROKEN_PIPE || err == ERROR_NO_DATA) {
-            DisconnectNamedPipe(impl_->client_pipe);
-            CloseHandle(impl_->client_pipe);
-            impl_->client_pipe = INVALID_HANDLE_VALUE;
-            impl_->listen_pipe = impl_->create_instance();
-        }
+    const auto discard = [&] {
+        DisconnectNamedPipe(impl_->client_pipe);
+        impl_->client_pipe = INVALID_HANDLE_VALUE;
         return false;
+    };
+    size_t header_bytes = 0;
+    if (!read_exact(impl_->client_pipe, &out_hdr, sizeof(out_hdr), deadline, &header_bytes)) {
+        if (header_bytes == 0 && GetLastError() == ERROR_TIMEOUT) return false;
+        return discard();
     }
-
-    if (out_hdr.magic != ipc::kWireMagic || out_hdr.payload_bytes > max_payload) {
-        return false;
-    }
-    if (out_hdr.payload_bytes > 0 && payload_buf != nullptr) {
-        now = monotonic_now_ns();
-        rem_ms = (now < deadline) ? static_cast<uint32_t>((deadline - now) / 1000000ULL + 1) : 1;
-        if (!read_exact(impl_->client_pipe, payload_buf, out_hdr.payload_bytes, rem_ms)) {
-            return false;
-        }
-        if (ipc::crc32_ieee(payload_buf, out_hdr.payload_bytes) != out_hdr.crc32) {
-            return false;
-        }
-    }
+    if (out_hdr.magic != ipc::kWireMagic || out_hdr.payload_bytes > max_payload ||
+        (out_hdr.payload_bytes && !payload_buf)) return discard();
+    if (out_hdr.payload_bytes != 0 &&
+        (!read_exact(impl_->client_pipe, payload_buf, out_hdr.payload_bytes, deadline) ||
+         ipc::crc32_ieee(payload_buf, out_hdr.payload_bytes) != out_hdr.crc32)) return discard();
     out_reply_handle = reinterpret_cast<int64_t>(impl_->client_pipe);
     return true;
 }
@@ -176,16 +181,18 @@ bool IpcServer::reply(
     size_t payload_bytes
 ) {
     HANDLE h = reinterpret_cast<HANDLE>(reply_handle);
-    if (h == INVALID_HANDLE_VALUE) return false;
+    if (!impl_ || h == INVALID_HANDLE_VALUE || h != impl_->client_pipe ||
+        payload_bytes > UINT32_MAX || (payload_bytes && !payload)) return false;
+    const uint64_t deadline = ipc_deadline_ns(50);
     ipc::WireHeader out = hdr;
     out.magic = ipc::kWireMagic;
     out.payload_bytes = static_cast<uint32_t>(payload_bytes);
     out.crc32 = (payload && payload_bytes > 0) ? ipc::crc32_ieee(payload, payload_bytes) : 0u;
-    if (!write_exact(h, &out, sizeof(out))) return false;
-    if (payload && payload_bytes > 0) {
-        if (!write_exact(h, payload, payload_bytes)) return false;
-    }
-    return true;
+    if (write_exact(h, &out, sizeof(out), deadline) &&
+        (!payload_bytes || write_exact(h, payload, payload_bytes, deadline))) return true;
+    DisconnectNamedPipe(impl_->client_pipe);
+    impl_->client_pipe = INVALID_HANDLE_VALUE;
+    return false;
 }
 
 struct IpcClient::Impl {
@@ -199,7 +206,7 @@ IpcClient::~IpcClient() {
 bool IpcClient::connect(const std::string& endpoint_name, uint32_t timeout_ms) {
     disconnect();
     std::string pn = make_pipe_path(endpoint_name);
-    uint64_t deadline = monotonic_now_ns() + static_cast<uint64_t>(timeout_ms) * 1000000ULL;
+    const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     while (true) {
         HANDLE h = CreateFileA(
             pn.c_str(),
@@ -207,7 +214,7 @@ bool IpcClient::connect(const std::string& endpoint_name, uint32_t timeout_ms) {
             0,
             nullptr,
             OPEN_EXISTING,
-            0,
+            FILE_FLAG_OVERLAPPED,
             nullptr
         );
         if (h != INVALID_HANDLE_VALUE) {
@@ -215,9 +222,10 @@ bool IpcClient::connect(const std::string& endpoint_name, uint32_t timeout_ms) {
             impl_->pipe = h;
             return true;
         }
-        if (monotonic_now_ns() >= deadline) return false;
-        WaitNamedPipeA(pn.c_str(), 10);
-        Sleep(2);
+        const int remaining = ipc_remaining_ms(deadline);
+        if (remaining == 0) return false;
+        if (GetLastError() == ERROR_PIPE_BUSY) WaitNamedPipeA(pn.c_str(), std::min(remaining, 10));
+        else Sleep(std::min(remaining, 2));
     }
 }
 
@@ -243,7 +251,8 @@ bool IpcClient::send_receive(
     size_t max_resp_bytes,
     uint32_t timeout_ms
 ) {
-    if (!is_connected()) return false;
+    if (!is_connected() || req_bytes > UINT32_MAX || (req_bytes && !req_payload)) return false;
+    const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     ipc::WireHeader hdr;
     hdr.magic = ipc::kWireMagic;
     hdr.msg_type = static_cast<uint16_t>(type);
@@ -253,32 +262,16 @@ bool IpcClient::send_receive(
     hdr.seq = seq;
     hdr.monotonic_ns = monotonic_now_ns();
 
-    if (!write_exact(impl_->pipe, &hdr, sizeof(hdr))) {
+    if (!write_exact(impl_->pipe, &hdr, sizeof(hdr), deadline) ||
+        (req_bytes && !write_exact(impl_->pipe, req_payload, req_bytes, deadline)) ||
+        !read_exact(impl_->pipe, &resp_hdr, sizeof(resp_hdr), deadline) ||
+        resp_hdr.magic != ipc::kWireMagic || resp_hdr.seq != seq || resp_hdr.payload_bytes > max_resp_bytes ||
+        (resp_hdr.payload_bytes && !resp_payload) ||
+        (resp_hdr.payload_bytes &&
+         (!read_exact(impl_->pipe, resp_payload, resp_hdr.payload_bytes, deadline) ||
+          ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32))) {
         disconnect();
         return false;
-    }
-    if (req_payload && req_bytes > 0) {
-        if (!write_exact(impl_->pipe, req_payload, req_bytes)) {
-            disconnect();
-            return false;
-        }
-    }
-
-    if (!read_exact(impl_->pipe, &resp_hdr, sizeof(resp_hdr), timeout_ms)) {
-        disconnect();
-        return false;
-    }
-    if (resp_hdr.magic != ipc::kWireMagic || resp_hdr.payload_bytes > max_resp_bytes) {
-        return false;
-    }
-    if (resp_hdr.payload_bytes > 0 && resp_payload != nullptr) {
-        if (!read_exact(impl_->pipe, resp_payload, resp_hdr.payload_bytes, timeout_ms)) {
-            disconnect();
-            return false;
-        }
-        if (ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32) {
-            return false;
-        }
     }
     return true;
 }
@@ -291,7 +284,6 @@ bool IpcClient::send_pulse_code(int8_t code, int32_t value) {
 
 struct SharedStateRegion::Impl {
     HANDLE mapping = nullptr;
-    bool owner = false;
 };
 
 SharedStateRegion::~SharedStateRegion() {
@@ -308,6 +300,10 @@ bool SharedStateRegion::open_or_create(const std::string& name, bool create_owne
             INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
             0, static_cast<DWORD>(sz), mname.c_str()
         );
+        if (h && GetLastError() == ERROR_ALREADY_EXISTS) {
+            CloseHandle(h);
+            return false;
+        }
     } else {
         h = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, mname.c_str());
     }
@@ -317,15 +313,16 @@ bool SharedStateRegion::open_or_create(const std::string& name, bool create_owne
         CloseHandle(h);
         return false;
     }
-    impl_ = new Impl();
-    impl_->mapping = h;
-    impl_->owner = create_owner;
-    ptr_ = static_cast<ipc::SharedTelemetryState*>(view);
+    auto* region = static_cast<ipc::SharedTelemetryState*>(view);
     if (create_owner) {
-        new (ptr_) ipc::SharedTelemetryState{};
-        ptr_->magic = ipc::kShmMagic;
-        ptr_->version = 2;
+        new (region) ipc::SharedTelemetryState{};
+    } else if (region->magic != ipc::kShmMagic || region->version != ipc::kShmVersion) {
+        UnmapViewOfFile(view);
+        CloseHandle(h);
+        return false;
     }
+    impl_ = new Impl{h};
+    ptr_ = region;
     return true;
 }
 

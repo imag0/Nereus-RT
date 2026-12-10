@@ -20,7 +20,7 @@ public:
 
     void reset(double deadline_us = 100000.0);
     void record_us(double latency_us);
-    CycleTimingStats compute_stats(double cycle_period_us = 100000.0) const;
+    CycleTimingStats compute_stats(double cycle_period_us = 100000.0, uint64_t quantile_interval = 1) const;
 
 private:
     double deadline_us_ = 100000.0;
@@ -34,6 +34,8 @@ private:
     size_t filled_ = 0;
     std::array<double, kWindowSize> samples_{};
     mutable std::array<double, kWindowSize> scratch_{};
+    mutable std::array<double, 4> quantiles_{};
+    mutable uint64_t quantile_count_ = 0;
 };
 
 }  // namespace nereus_rt

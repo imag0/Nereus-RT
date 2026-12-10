@@ -22,6 +22,7 @@ using sock_t = SOCKET;
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <pthread.h>
 #include <csignal>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -48,6 +49,64 @@ using sock_t = int;
 
 namespace nereus_rt {
 namespace {
+
+template <typename Work>
+bool start_gateway_thread(Work work) {
+#ifdef _WIN32
+    try {
+        std::thread(std::move(work)).detach();
+        return true;
+    } catch (const std::system_error&) {
+        return false;
+    }
+#else
+    // State and SSE serialization use the same large JSON builder. Give both
+    // paths explicit headroom on POSIX libraries with small thread stacks.
+    constexpr size_t stack_bytes = 512 * 1024;
+    auto task = std::make_unique<Work>(std::move(work));
+    pthread_attr_t attributes;
+    if (pthread_attr_init(&attributes) != 0) return false;
+    int status = pthread_attr_setstacksize(&attributes, stack_bytes);
+    if (status == 0) status = pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+    if (status == 0) {
+        pthread_t thread;
+        auto* pending = task.release();
+        status = pthread_create(&thread, &attributes, [](void* data) -> void* {
+            std::unique_ptr<Work> runnable(static_cast<Work*>(data));
+            (*runnable)();
+            return nullptr;
+        }, pending);
+        if (status != 0) task.reset(pending);
+    }
+    pthread_attr_destroy(&attributes);
+    return status == 0;
+#endif
+}
+
+template <typename Work>
+bool start_gateway_task(SupervisorContext* ctx, Work work) {
+    {
+        std::lock_guard lock(ctx->gateway_mu);
+        if (!ctx->running.load()) return false;
+        ++ctx->gateway_tasks;
+    }
+    auto done = [ctx] {
+        std::lock_guard lock(ctx->gateway_mu);
+        if (--ctx->gateway_tasks == 0) ctx->gateway_idle.notify_all();
+    };
+    if (start_gateway_thread([work = std::move(work), done]() mutable {
+        work();
+        done();
+    })) return true;
+    done();
+    return false;
+}
+
+void close_gateway_client(SupervisorContext* ctx, sock_t socket) {
+    std::lock_guard lock(ctx->gateway_mu);
+    std::erase(ctx->gateway_clients, static_cast<uintptr_t>(socket));
+    CLOSE_SOCK(socket);
+}
 
 const char* tier_str(PredictionTier t) {
     switch (t) {
@@ -250,35 +309,23 @@ std::string SupervisorContext::build_state_json() {
 
     // Lock-free coherent seqlock read into thread-local heap buffers
     thread_local auto pred_buf = std::make_unique<ipc::PredictionBundle>();
+    thread_local auto pred_incoming = std::make_unique<ipc::PredictionBundle>();
     thread_local auto risk_buf = std::make_unique<ipc::CollisionRiskBundle>();
+    thread_local auto risk_incoming = std::make_unique<ipc::CollisionRiskBundle>();
+    thread_local auto tele_buf = std::make_unique<TelemetrySnapshot>();
+    thread_local auto tele_incoming = std::make_unique<TelemetrySnapshot>();
     thread_local CandidateManoeuvrePlan avoid_buf{};
-    for (int tries = 0; tries < 4; ++tries) {
-        uint64_t p1 = __atomic_load_n(&s->pred_seq, __ATOMIC_ACQUIRE);
-        if (p1 & 1ULL) continue;
-        *pred_buf = s->latest_predictions;
-        uint64_t p2 = __atomic_load_n(&s->pred_seq, __ATOMIC_ACQUIRE);
-        if (p1 == p2) break;
-    }
-    for (int tries = 0; tries < 4; ++tries) {
-        uint64_t r1 = __atomic_load_n(&s->risk_seq, __ATOMIC_ACQUIRE);
-        if (r1 & 1ULL) continue;
-        *risk_buf = s->latest_risks;
-        uint64_t r2 = __atomic_load_n(&s->risk_seq, __ATOMIC_ACQUIRE);
-        if (r1 == r2) break;
-    }
-    for (int tries = 0; tries < 4; ++tries) {
-        uint64_t a1 = __atomic_load_n(&s->avoid_seq, __ATOMIC_ACQUIRE);
-        if (a1 & 1ULL) continue;
-        avoid_buf = s->latest_avoidance_plan;
-        uint64_t a2 = __atomic_load_n(&s->avoid_seq, __ATOMIC_ACQUIRE);
-        if (a1 == a2) break;
-    }
+    CandidateManoeuvrePlan avoid_incoming{};
+    if (ipc::read_snapshot(s->pred_seq, s->latest_predictions, *pred_incoming)) pred_buf.swap(pred_incoming);
+    if (ipc::read_snapshot(s->risk_seq, s->latest_risks, *risk_incoming)) risk_buf.swap(risk_incoming);
+    if (ipc::read_snapshot(s->seq, s->latest_telemetry, *tele_incoming)) tele_buf.swap(tele_incoming);
+    if (ipc::read_snapshot(s->avoid_seq, s->latest_avoidance_plan, avoid_incoming)) avoid_buf = avoid_incoming;
 
     const auto& pred = *pred_buf;
     const auto& rsk = *risk_buf;
     const auto& est = pred.own_est;
     const auto& fc = s->fault_ctrl;
-    const auto& tele = s->latest_telemetry;
+    const auto& tele = *tele_buf;
     const auto& rplan = s->route_plan;
     const auto& rprog = pred.route_progress;
 
@@ -292,7 +339,18 @@ std::string SupervisorContext::build_state_json() {
     double pred_age_ms = (pred.monotonic_ns > 0 && now_ns >= pred.monotonic_ns)
                              ? static_cast<double>(now_ns - pred.monotonic_ns) / 1e6
                              : 9999.0;
-    bool stale = (pred_age_ms > 1500.0) || ((pred.own_pred.validity_bits & ValidityBit::STALE_OUTPUT) != 0);
+    bool stale = pred.reset_epoch != fc.reset_epoch || !live_timestamp_is_fresh(pred.monotonic_ns, now_ns) ||
+        (pred.own_pred.validity_bits & ValidityBit::STALE_OUTPUT) != 0;
+    if (stale || !pred.own_pred.valid || rsk.reset_epoch != pred.reset_epoch ||
+        !live_timestamp_is_fresh(rsk.monotonic_ns, now_ns)) {
+        risk_buf->target_count = 0;
+    }
+    if (stale || avoid_buf.reset_epoch != fc.reset_epoch) {
+        avoid_buf.snapshot_valid = 0;
+        avoid_buf.manoeuvre_active = 0;
+        avoid_buf.emergency_action_active = 0;
+        avoid_buf.returning_to_route = 0;
+    }
 
     root["sim_time_s"] = json::Value(pred.sim_time_s);
     root["tick_seq"] = json::Value(pred.tick_seq);
@@ -820,14 +878,16 @@ std::string SupervisorContext::build_state_json() {
                               : kTgtFullIdx;
         size_t n_tidx = (tidx == kTgtLightIdx) ? 5 : 8;
         json::Array t_traj;
-        for (size_t k = 0; k < n_tidx; ++k) {
-            int s_idx = tidx[k];
-            json::Object pt;
-            pt["t"] = json::Value(s_idx + 1);
-            pt["e"] = json::Value(tp.trajectory[s_idx * 6 + 0]);
-            pt["n"] = json::Value(tp.trajectory[s_idx * 6 + 1]);
-            pt["a"] = json::Value(tp.ellipses_p3[s_idx].semi_major_m);
-            t_traj.push_back(json::Value(std::move(pt)));
+        if (tp.valid && !stale) {
+            for (size_t k = 0; k < n_tidx; ++k) {
+                int s_idx = tidx[k];
+                json::Object pt;
+                pt["t"] = json::Value(s_idx + 1);
+                pt["e"] = json::Value(tp.trajectory[s_idx * 6 + 0]);
+                pt["n"] = json::Value(tp.trajectory[s_idx * 6 + 1]);
+                pt["a"] = json::Value(tp.ellipses_p3[s_idx].semi_major_m);
+                t_traj.push_back(json::Value(std::move(pt)));
+            }
         }
         to["trajectory"] = json::Value(std::move(t_traj));
         tgts.push_back(json::Value(std::move(to)));
@@ -1301,7 +1361,7 @@ bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port) {
 
     static std::atomic<int> active_sse{0};
 
-    std::thread([ctx, srv]() {
+    if (!start_gateway_task(ctx, [ctx, srv]() {
         while (ctx->running.load()) {
             fd_set fds;
             FD_ZERO(&fds);
@@ -1312,6 +1372,14 @@ bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port) {
 
             sock_t cl = ::accept(srv, nullptr, nullptr);
             if (cl == INVALID_SOCKET) continue;
+            {
+                std::lock_guard lock(ctx->gateway_mu);
+                if (!ctx->running.load()) {
+                    CLOSE_SOCK(cl);
+                    break;
+                }
+                ctx->gateway_clients.push_back(static_cast<uintptr_t>(cl));
+            }
 
             int nodelay = 1;
             setsockopt(cl, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
@@ -1347,7 +1415,7 @@ bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port) {
                     if (active_sse.load() >= 8) {
                         send_http_response(cl, 503, "Service Unavailable", "text/plain", "Too many streams");
                         ::shutdown(cl, SHUT_WRITE);
-                        CLOSE_SOCK(cl);
+                        close_gateway_client(ctx, cl);
                         continue;
                     }
                     std::string sse_hdr =
@@ -1359,11 +1427,11 @@ bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port) {
                         "Connection: keep-alive\r\n\r\n";
                     if (!send_raw(cl, sse_hdr.data(), sse_hdr.size())) {
                         ::shutdown(cl, SHUT_WRITE);
-                        CLOSE_SOCK(cl);
+                        close_gateway_client(ctx, cl);
                         continue;
                     }
                     ++active_sse;
-                    std::thread([ctx, cl]() {
+                    if (!start_gateway_task(ctx, [ctx, cl]() {
                         uint64_t next_push = platform::monotonic_now_ns();
                         while (ctx->running.load()) {
                             std::string payload = "data: " + ctx->build_state_json() + "\n\n";
@@ -1378,9 +1446,13 @@ bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port) {
                             }
                         }
                         ::shutdown(cl, SHUT_WRITE);
-                        CLOSE_SOCK(cl);
+                        close_gateway_client(ctx, cl);
                         --active_sse;
-                    }).detach();
+                    })) {
+                        ::shutdown(cl, SHUT_WRITE);
+                        close_gateway_client(ctx, cl);
+                        --active_sse;
+                    }
                     continue;
                 }
 
@@ -1409,12 +1481,24 @@ bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port) {
                 }
             }
             ::shutdown(cl, SHUT_WRITE);
-            CLOSE_SOCK(cl);
+            close_gateway_client(ctx, cl);
         }
         CLOSE_SOCK(srv);
-    }).detach();
+    })) {
+        CLOSE_SOCK(srv);
+        return false;
+    }
 
     return true;
+}
+
+void stop_http_gateway(SupervisorContext& ctx) {
+    std::unique_lock lock(ctx.gateway_mu);
+    ctx.running.store(false);
+    for (const auto socket : ctx.gateway_clients) {
+        ::shutdown(static_cast<sock_t>(socket), 2);  // Both directions on POSIX and WinSock.
+    }
+    ctx.gateway_idle.wait(lock, [&] { return ctx.gateway_tasks == 0; });
 }
 
 }  // namespace nereus_rt

@@ -6,6 +6,8 @@
 
 #include <atomic>
 #include <csignal>
+#include <cstdlib>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -63,46 +65,63 @@ int main(int argc, char** argv) {
         platform::IpcClient tele_cli;
         uint64_t next_tick = platform::monotonic_now_ns();
         uint64_t seq = 0;
+        uint64_t last_tick = 0;
+        uint32_t last_epoch = 0;
+        std::ofstream timing;
+        if (const char* path = std::getenv("NEREUS_RT_ESTIMATOR_TRACE")) {
+            timing.open(path, std::ios::app);
+            if (timing.tellp() == 0)
+                timing << "epoch,tick,start_ns,telemetry_ns,input_end_ns,work_end_ns,used_shm,fresh,fused\n";
+        }
         while (!g_stop.load()) {
             next_tick += 20000000ULL;  // 50 Hz
             uint64_t t0 = platform::monotonic_now_ns();
-            if (!tele_cli.is_connected()) tele_cli.connect("tele_svc", 50);
-
             TelemetrySnapshot& snap = *snap_ptr;
-            snap = TelemetrySnapshot{};
-            ipc::WireHeader resp_h{};
-            bool got = tele_cli.send_receive(
-                ipc::MsgType::TELEMETRY_SNAPSHOT,
-                static_cast<uint16_t>(ipc::ServiceId::ESTIMATOR),
-                ++seq, nullptr, 0, resp_h, &snap, sizeof(snap), 18
-            );
-            if (!got && shm.ptr()) {
-                snap = shm.ptr()->latest_telemetry;
-                got = (snap.tick_seq > 0);
+            bool got = false;
+            if (shm.ptr()) {
+                got = ipc::read_snapshot(shm.ptr()->seq, shm.ptr()->latest_telemetry, snap);
+            } else {
+                if (!tele_cli.is_connected()) tele_cli.connect("tele_svc", 2);
+                ipc::WireHeader response;
+                got = tele_cli.send_receive(ipc::MsgType::TELEMETRY_SNAPSHOT,
+                    static_cast<uint16_t>(ipc::ServiceId::ESTIMATOR), ++seq, nullptr, 0,
+                    response, &snap, sizeof(snap), 4);
             }
+            const uint64_t input_end = platform::monotonic_now_ns();
+            const bool fresh = got && snap.tick_seq != 0 && live_timestamp_is_fresh(snap.monotonic_ns, input_end);
+            const bool fuse = fresh && (snap.reset_epoch != last_epoch || snap.tick_seq > last_tick);
 
-            if (got) {
+            if (fuse) {
+                last_tick = snap.tick_seq;
+                last_epoch = snap.reset_epoch;
                 EstimatedVesselState est = ekf.process_snapshot(snap);
                 est.monotonic_ns = platform::monotonic_now_ns();
                 {
                     std::lock_guard<std::mutex> lk(est_mu);
                     latest_est = est;
                 }
-                if (shm.ptr()) {
-                    shm.ptr()->latest_est = est;
-                    auto& hb = shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::ESTIMATOR)];
-                    hb.service_id = static_cast<uint8_t>(ipc::ServiceId::ESTIMATOR);
-                    hb.healthy = 1;
-                    hb.service_ready = 1;
-                    hb.service_ready_ns = ready_ns;
-                    hb.degraded = (est.health.gnss_denied_mode || est.health.gnss_corrupted_active) ? 1 : 0;
-                    hb.pid = platform::current_pid();
-                    hb.cycles_completed = ++cycles;
-                    hb.timing = hist.compute_stats(20000.0);
-                }
+                if (shm.ptr()) shm.ptr()->latest_est = est;
             }
-            double us = static_cast<double>(platform::monotonic_now_ns() - t0) / 1000.0;
+            const uint64_t work_end = platform::monotonic_now_ns();
+            double us = static_cast<double>(work_end - t0) / 1000.0;
             hist.record_us(us);
+            if (shm.ptr()) {
+                auto& hb = shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::ESTIMATOR)];
+                hb.service_id = static_cast<uint8_t>(ipc::ServiceId::ESTIMATOR);
+                hb.healthy = fresh;
+                hb.service_ready = latest_est.initialized;
+                hb.service_ready_ns = ready_ns;
+                hb.degraded = !fresh || latest_est.health.gnss_denied_mode || latest_est.health.gnss_corrupted_active;
+                hb.pid = platform::current_pid();
+                hb.cycles_completed = ++cycles;
+                hb.timing = hist.compute_stats(20000.0, 25);
+            }
+            if (timing) {
+                timing << snap.reset_epoch << ',' << snap.tick_seq << ',' << t0 << ','
+                    << snap.monotonic_ns << ',' << input_end << ',' << work_end << ','
+                    << (shm.ptr() != nullptr) << ',' << fresh << ',' << fuse << '\n';
+                timing.flush();
+            }
             platform::sleep_until_ns(next_tick);
         }
     });

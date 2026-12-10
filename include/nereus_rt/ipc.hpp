@@ -8,12 +8,14 @@
 #include "nereus_rt/inference.hpp"
 #include "nereus_rt/types.hpp"
 
+#include <bit>
 #include <cstdint>
 
 namespace nereus_rt::ipc {
 
 inline constexpr uint32_t kWireMagic = 0x4E525431u;  // "NRT1"
 inline constexpr uint32_t kShmMagic = 0x4E525348u;   // "NRSH"
+inline constexpr uint32_t kShmVersion = 7;
 
 enum class MsgType : uint16_t {
     PING = 1,
@@ -145,9 +147,53 @@ struct CollisionRiskBundle {
     CycleTimingStats risk_timing;
 };
 
+struct ResourceStatus {
+    uint64_t tick_seq;
+    uint64_t monotonic_ns;
+    double sim_time_s;
+    uint64_t target_count;
+    uint64_t gnss_denied;
+    uint64_t neural_fault;
+    double cycle_p99_us;
+};
+
+// Every shared access in this compact, single-publisher diagnostic slot is
+// atomic. A reader accepts only a complete even generation.
+struct ResourceStatusSlot {
+    using Words = std::array<uint64_t, 7>;
+    static_assert(sizeof(ResourceStatus) == sizeof(Words));
+    static_assert(__atomic_always_lock_free(sizeof(uint64_t), nullptr));
+
+    void publish(const ResourceStatus& status) {
+        const uint64_t writing = __atomic_load_n(&generation, __ATOMIC_SEQ_CST) | 1ULL;
+        __atomic_store_n(&generation, writing, __ATOMIC_SEQ_CST);
+        const auto data = std::bit_cast<Words>(status);
+        for (size_t i = 0; i < words.size(); ++i) __atomic_store_n(&words[i], data[i], __ATOMIC_SEQ_CST);
+        __atomic_store_n(&generation, writing + 1, __ATOMIC_SEQ_CST);
+    }
+
+    bool read(ResourceStatus& status) const {
+        for (int attempt = 0; attempt < 4; ++attempt) {
+            const uint64_t before = __atomic_load_n(&generation, __ATOMIC_SEQ_CST);
+            if (before == 0 || (before & 1ULL)) continue;
+            Words data{};
+            for (size_t i = 0; i < words.size(); ++i) data[i] = __atomic_load_n(&words[i], __ATOMIC_SEQ_CST);
+            if (__atomic_load_n(&generation, __ATOMIC_SEQ_CST) == before) {
+                status = std::bit_cast<ResourceStatus>(data);
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    uint64_t generation = 0;
+    Words words{};
+};
+
 struct SharedTelemetryState {
     uint32_t magic = kShmMagic;
-    uint32_t version = 6;
+    uint32_t version = kShmVersion;
     uint64_t seq = 0;
     uint64_t pred_seq = 0;
     uint64_t risk_seq = 0;
@@ -161,8 +207,36 @@ struct SharedTelemetryState {
     CollisionRiskBundle latest_risks;
     CandidateManoeuvrePlan latest_avoidance_plan;
     HeartbeatPayload heartbeats[6];
+    ResourceStatusSlot resource_status;
 };
 
+// Each slot has a single publisher. A replacement publisher can complete the
+// next write even if its predecessor exited during an odd generation.
+template <typename Snapshot>
+void publish_snapshot(uint64_t& generation, Snapshot& slot, const Snapshot& value) {
+    const uint64_t writing = __atomic_load_n(&generation, __ATOMIC_RELAXED) | 1ULL;
+    __atomic_store_n(&generation, writing, __ATOMIC_SEQ_CST);
+    slot = value;
+    __atomic_store_n(&generation, writing + 1, __ATOMIC_RELEASE);
+}
+
+template <typename Snapshot>
+bool read_snapshot(const uint64_t& generation, const Snapshot& slot, Snapshot& value,
+                   uint64_t* observed = nullptr) {
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        const uint64_t before = __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
+        if (before == 0 || (before & 1ULL)) continue;
+        value = slot;
+        __atomic_thread_fence(__ATOMIC_ACQ_REL);
+        if (__atomic_load_n(&generation, __ATOMIC_ACQUIRE) == before) {
+            if (observed) *observed = before;
+            return true;
+        }
+    }
+    return false;
+}
+
 uint32_t crc32_ieee(const void* data, size_t len);
+bool valid_neural_reply(const WireHeader& header, const NeuralInferResponse& response, uint64_t expected_seq);
 
 }  // namespace nereus_rt::ipc

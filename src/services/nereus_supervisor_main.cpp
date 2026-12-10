@@ -49,7 +49,9 @@ int main(int argc, char** argv) {
         else if (a == "--no-http") no_http = true;
     }
 
-    platform::drop_excess_privileges();
+    if (!platform::drop_excess_privileges() && platform::is_genuine_qnx()) {
+        platform::log_rt_event("SUPERVISOR", 1, "QNX ability configuration failed");
+    }
     platform::set_realtime_priority(28, true);
 
     SupervisorContext ctx;
@@ -69,7 +71,9 @@ int main(int argc, char** argv) {
         ctx.shm.ptr()->fault_ctrl.restricted_visibility_active = 1;
     }
 
-    platform::start_qnx_resource_manager(&ctx.shm);
+    if (!platform::start_qnx_resource_manager(&ctx.shm) && platform::is_genuine_qnx()) {
+        platform::log_rt_event("SUPERVISOR", 1, "QNX resource manager unavailable");
+    }
 
     std::string cfg_file = (fs::path(asset_root) / "models/griffith_runtime_config.json").string();
     std::string weights_file = (fs::path(asset_root) / "models/nereus_griffith.nrtw").string();
@@ -168,6 +172,10 @@ int main(int argc, char** argv) {
                         ctx.shm.ptr()->heartbeats[sid].service_ready = 0;
                         ctx.shm.ptr()->heartbeats[sid].healthy = 0;
                         ctx.shm.ptr()->heartbeats[sid].valid_output_ns = 0;
+                        if (p.id == ipc::ServiceId::TELEMETRY) {
+                            // A new generator starts its simulation clock from zero.
+                            ++ctx.shm.ptr()->fault_ctrl.reset_epoch;
+                        }
                     }
                     ctx.record_event("ERROR", "WATCHDOG", std::string(p.name) + " termination detected -> deterministic fallback active", st);
                 }
@@ -218,11 +226,25 @@ int main(int argc, char** argv) {
         }
     }
 
-    ctx.running.store(false);
+    stop_http_gateway(ctx);
+    bool waiting_for_workers = false;
     for (auto& p : ctx.procs) {
-        if (p.alive) platform::terminate_process_hard(p.handle);
+        waiting_for_workers |= platform::request_process_stop(p.handle);
+    }
+    const uint64_t stop_deadline = platform::monotonic_now_ns() + 750'000'000;
+    while (waiting_for_workers && platform::monotonic_now_ns() < stop_deadline) {
+        waiting_for_workers = false;
+        for (auto& p : ctx.procs) waiting_for_workers |= platform::is_process_alive(p.handle);
+        if (waiting_for_workers) platform::sleep_ms(5);
+    }
+    bool workers_reaped = true;
+    for (auto& p : ctx.procs) {
+        if (platform::is_process_alive(p.handle)) {
+            platform::log_rt_event("SUPERVISOR", 1, "Worker requires forced termination on shutdown");
+            workers_reaped &= platform::terminate_process_hard(p.handle);
+        }
         platform::close_process_handle(p.handle);
     }
     platform::stop_qnx_resource_manager();
-    return 0;
+    return workers_reaped ? 0 : 1;
 }

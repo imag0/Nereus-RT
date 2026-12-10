@@ -24,6 +24,11 @@ inline constexpr int kMaxBgMarkers = 512;         // Spatial-ring background tra
 inline constexpr int kMaxWaypoints = 32;          // Bounded voyage plan waypoints
 inline constexpr int kMaxLandmarks = 16;          // Bounded coastal radar landmarks
 inline constexpr int kMaxRadarDetections = 64;    // Bounded radar detections per scan
+inline constexpr uint64_t kLiveDataMaxAgeNs = 1500000000ULL;
+
+inline bool live_timestamp_is_fresh(uint64_t timestamp, uint64_t now) {
+    return timestamp != 0 && timestamp <= now && now - timestamp <= kLiveDataMaxAgeNs;
+}
 
 struct BackgroundVesselMarker {
     float east_m = 0.0f;
