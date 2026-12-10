@@ -7,16 +7,16 @@ NEREUS RT isolates all QNX-specific system calls behind the cross-platform abstr
 - **IPC ([platform/qnx/qnx_ipc.cpp](../platform/qnx/qnx_ipc.cpp)):**
   - `name_attach` / `name_open` scoped by optional `NEREUS_RT_NS` isolation namespace.
   - Zero-copy scatter-gather `MsgSendv` / `MsgReplyv` framed with `WireHeader` + `crc32_ieee` checksum (`CRC-32 IEEE`).
-  - Bounded `TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, ...)` preventing priority inversion or neural deadlocks from stalling estimation or prediction.
+  - `TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, ...)` covers the kernel-blocked request and reply phases. The predictor checks the response and can use physics after an inference timeout.
   - Kernel `_PULSE_CODE_DISCONNECT` handling for immediate client cleanup on worker termination.
 - **Scheduling, Timeouts, Logging & Privilege Drop ([platform/qnx/qnx_clock_sched.cpp](../platform/qnx/qnx_clock_sched.cpp)):**
   - `ClockTime(CLOCK_MONOTONIC, ...)` nanosecond monotonic timing + `clock_nanosleep` (`TIMER_ABSTIME`) cycle pacing.
   - `SCHED_FIFO` real-time priorities: Supervisor `28`, Telemetry `24`, Estimator `22`, Collision `21`, Predictor `20`, Neural `16`.
-  - `procmgr_ability()` least-privilege confinement (`PROCMGR_AID_PRIORITY`, `PROCMGR_AID_PUBLIC_CHANNEL`, `PROCMGR_AID_MEM_PHYS`) and structured `slog2f` logging.
+  - `procmgr_ability()` requests the needed scheduling and channel abilities. Phase V denies and locks physical-memory mapping for the service family. The deployment's identity and security policy govern remaining abilities.
 - **Process Supervision & Shared Memory ([platform/qnx/qnx_process_mgr.cpp](../platform/qnx/qnx_process_mgr.cpp)):**
-  - `posix_spawn`, `kill(pid, SIGKILL)`, `waitpid(..., WNOHANG)`, and `shm_open` + `mmap` backing `SharedTelemetryState` (`version = 6` in [ipc.hpp](../include/nereus_rt/ipc.hpp)).
+  - `posix_spawn`, checked child ownership with `waitpid`, graceful shutdown with bounded escalation, and an exclusive `shm_open` + `mmap` owner. Phase V uses shared-memory ABI version 7. [Shared-memory definition](../include/nereus_rt/ipc.hpp)
 - **Custom QNX Resource Manager ([platform/qnx/qnx_resmgr.cpp](../platform/qnx/qnx_resmgr.cpp)):**
-  - Attaches `/dev/nereus_rt` on a `dispatch_create()` loop (`resmgr_attach` + `iofunc_read_verify`) serving live JSON status snapshots directly to `cat /dev/nereus_rt`.
+  - Serves coherent JSON status through `/dev/nereus_rt` or `/dev/nereus_rt_<namespace>`. The Phase V dispatcher has a receive timeout and releases its context before detach.
 
 ---
 
@@ -49,13 +49,8 @@ pidin -F "%a %N %J %d"
 # Read live JSON runtime telemetry from custom QNX resource manager
 cat /dev/nereus_rt
 
-# Run all 6 standalone unit, COLREG, Open Baseline + GRIFFITH parity, 6-process integration, and fault-recovery suites
-./bin/nereus_rt_unit_tests
-./bin/nereus_rt_colreg_tests
-./bin/nereus_rt_parity_tests . --open
-./bin/nereus_rt_parity_tests . --griffith
-./bin/nereus_rt_integration_tests ./bin
-./bin/nereus_rt_fault_tests ./bin
+# Run validation-enabled Release binaries from a separately staged candidate
+sh validation/qnx_target.sh regression evidence/regression
 
 # Start multi-process supervisor and web HMI on port 8090
 ./bin/nereus_supervisor --asset-root /data/nereus_rt --viz-dir /data/nereus_rt/visualization --scenario mixed_maritime --targets 24 --http-port 8090 --duration 0

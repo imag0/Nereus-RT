@@ -1,0 +1,46 @@
+{
+  "mutation-testing.png": {
+    "source_file": "Code_Generated_Image (1).png",
+    "sha256": "12469be19323311a2126d41e41026df5587c0c8ec37e110359d85b5a305feca3"
+  },
+  "planner-fixed-clock.png": {
+    "source_file": "Code_Generated_Image (3).png",
+    "sha256": "6b64758f3a7448f3b8a3ff9182ccd439f0b085a34a5a829a62ec2f8301a6d3e2"
+  },
+  "host-reset-continuity.png": {
+    "source_file": "Code_Generated_Image (5).png",
+    "sha256": "2df32371bb52efb862c1dda756b63be2b7a80a30cbe04b7fa2ac3c4ec438e8d2"
+  },
+  "fault-recovery.png": {
+    "source_file": "Code_Generated_Image (7).png",
+    "sha256": "aa8fe03fe2fc7fa01446e21079bd06ff7a4f7646835e645cd8f4e722121b708f"
+  },
+  "griffith-calibration.png": {
+    "source_file": "Code_Generated_Image (9).png",
+    "sha256": "9f16e940f8bf3f2ecb969d7074a6ea4870d9629e468e917efd2359ef0ff83308"
+  },
+  "griffith-baselines.png": {
+    "source_file": "Code_Generated_Image (11).png",
+    "sha256": "8e450e72a0891a7794648e33659e9960abfb5fb95e6a4a02d7de8370d93f6b74"
+  },
+  "griffith-error-distributions.png": {
+    "source_file": "Code_Generated_Image (13).png",
+    "sha256": "f80059f970becacc82c63b09d9a1c9f8142f6083dd0f4070db38e746312f3256"
+  },
+  "wsl-timing-nominal.png": {
+    "source_file": "wsl-timing-nominal.png",
+    "sha256": "0bbbcbd45f55d335be08037c1a8d17a1bd8d197153517076f6f0541523509981"
+  },
+  "wsl-timing-stress.png": {
+    "source_file": "wsl-timing-stress.png",
+    "sha256": "45e00dae2a47e2d185f9bdfc8b3e69a0ac16bad815347dd96f5662a0ad669605"
+  },
+  "pipeline-latency-decomposition.png": {
+    "source_file": "pipeline-latency-decomposition.png",
+    "sha256": "4408ac1a8973bcc06c5071975d07db0b36730568ca58e615e55737c374a5cb93"
+  },
+  "pipeline-latency-decomposition.svg": {
+    "source_file": "pipeline-latency-decomposition.svg",
+    "sha256": "ca763c1b3400ff01d523ec2fc5c379b8de882e259888443a1c9e2083268f0362"
+  }
+}

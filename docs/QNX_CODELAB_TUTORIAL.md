@@ -51,8 +51,8 @@ In this codelab, you will walk through **NEREUS RT** and see how **QNX Neutrino 
    | predictor     |  neural_svc | Prio 16      | |
    | TIER0..4 +MMG |  (Prio 16)  | Pure C++20   | |
    +-------+-------+             +--------------+ |
-           | SHM v6 (PredictionBundle)            |
-           v 10 Hz (P21)                          |
+           | SHM v7 (PredictionBundle)            |
+           v bounded polling (P21)                          |
    +---------------+                              |
    | nereus_       |<-----------------------------+
    | collision     |  (COLREG 1972 + HELMFISH)
@@ -61,18 +61,18 @@ In this codelab, you will walk through **NEREUS RT** and see how **QNX Neutrino 
 
 ---
 
-## Step 1 — Inspect QNX Process Isolation & Privilege Confinement
+## Step 1 — Inspect QNX Process Isolation and Configured Abilities
 
 Open [platform/qnx/qnx_clock_sched.cpp](../platform/qnx/qnx_clock_sched.cpp) and [platform/qnx/qnx_process_mgr.cpp](../platform/qnx/qnx_process_mgr.cpp):
-1. Look at `set_realtime_priority(priority, fifo_policy)` using `pthread_setschedparam(..., SCHED_FIFO, ...)`. The supervisor ([src/services/nereus_supervisor_main.cpp](../src/services/nereus_supervisor_main.cpp)) launches each worker via `posix_spawn` and enforces strict priority separation:
+1. Look at `set_realtime_priority(priority, fifo_policy)` using `pthread_setschedparam(..., SCHED_FIFO, ...)`. The supervisor ([src/services/nereus_supervisor_main.cpp](../src/services/nereus_supervisor_main.cpp)) launches each worker via `posix_spawn` and requests the following priorities:
    - `nereus_supervisor`: **28**
    - `nereus_telemetry`: **24** (`50 Hz`)
    - `nereus_estimator`: **22** (`50 Hz`)
-   - `nereus_collision`: **21** (`10 Hz`)
+   - `nereus_collision`: **21** (bounded publication polling)
    - `nereus_predictor`: **20** (`10 Hz`)
-   - `nereus_neural`: **16** (cannot preempt critical control or state estimation!)
-2. Inspect `drop_excess_privileges()` calling QNX `procmgr_ability()`, retaining only `PROCMGR_AID_PRIORITY`, `PROCMGR_AID_PUBLIC_CHANNEL`, and `PROCMGR_AID_MEM_PHYS`.
-3. Inspect `monotonic_now_ns()` (`ClockTime(CLOCK_MONOTONIC, ...)`) and `sleep_until_ns()` (`clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, ...)`), ensuring drift-free periodic execution, plus `slog2f` structured logging.
+   - `nereus_neural`: **16** (request-driven)
+2. Inspect `drop_excess_privileges()` calling QNX `procmgr_ability()`, requesting the needed priority and public-channel abilities while denying and locking physical-memory mapping in Phase V.
+3. Inspect `monotonic_now_ns()` (`ClockTime(CLOCK_MONOTONIC, ...)`) and `sleep_until_ns()` (`clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, ...)`), for absolute-time cycle pacing, plus `slog2f` structured logging.
 
 ---
 
@@ -139,7 +139,7 @@ Open `http://127.0.0.1:8090/` (or `http://<QNX_TARGET_IP>:8090/`) in any browser
 
 On your running QNX 8.0 shell (or via SSH/QEMU console):
 
-### Experiment 1: Verify All 6 Native Test Suites & PyTorch-vs-C++ Parity
+### Experiment 1: Run the Core Native Smoke Checks
 ```sh
 ./bin/nereus_rt_unit_tests
 ./bin/nereus_rt_colreg_tests
@@ -148,7 +148,7 @@ On your running QNX 8.0 shell (or via SSH/QEMU console):
 ./bin/nereus_rt_integration_tests ./bin
 ./bin/nereus_rt_fault_tests ./bin
 ```
-*Expected observation:* All `6/6` suites pass, including `< 2 mm` `B3` 120s trajectory parity against PyTorch reference vectors purely in C++20.
+These standalone smoke commands cover the listed fixtures. The staged Phase V regression adds deterministic navigation, IPC, lifecycle, sensor and replay checks. [Native reproduction and results](../Validations.md#phase-v-independent-audit-corrections)
 
 ### Experiment 2: Kill `nereus_neural` Live (`TIER4 -> TIER3 -> TIER4`)
 Start the 6-process supervisor (`--targets 24`) and inspect QNX priorities + live status:

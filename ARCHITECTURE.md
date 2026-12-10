@@ -2,50 +2,15 @@
 
 ## 1. Overview & Design Philosophy
 
-NEREUS RT separates a **zero-external-dependency C++20 maritime mathematical core** (`src/`) from **pluggable real-time OS backends** (`platform/qnx/`, `platform/linux/`, `platform/windows/`).
+NEREUS RT separates a **C++20 maritime mathematical core** (`src/`) from **pluggable real-time OS backends** (`platform/qnx/`, `platform/linux/`, `platform/windows/`).
 
 Why a multi-process microkernel architecture (and why QNX 8.0 fits naturally):
 - Monolithic Python/PyTorch prediction pipelines mix GC pauses, neural runtime failures, and sensor ingestion in a single address space.
-- Isolating **Telemetry**, **State Estimation**, **Neural Inference**, **Risk-Adaptive Prediction**, **Collision Assessment**, and **Supervisory Watchdog** across distinct OS processes over bounded synchronous IPC and POSIX shared memory guarantees that an inference hang or crash cannot corrupt the DO-EKF or starve collision monitoring.
+- Separate processes isolate worker exits and private memory. Service IPC budgets, shared-data freshness checks, and periodic supervision limit how faults propagate in the tested scenarios. CPU contention and shared-memory concurrency remain part of the validation scope. [Candidate evidence](Validations.md)
 
 ## 2. Six-Process Service Topology
 
-```text
-                  +-------------------------------------------+
-                  |         nereus_supervisor (Prio 28)       |
-                  |  Watchdog · Respawn · SHM Owner · HTTP UI |
-                  |  QNX Resource Manager (/dev/nereus_rt)    |
-                  +-----+-------+-------+--------+--------+---+
-                        |       |       |        |        |  (PID / Heartbeat / SHM)
-     50 Hz (Prio 24)    v       |       |        |        |
-  +-------------------+         |       |        |        |
-  | nereus_telemetry  |         |       |        |        |
-  | GNSS/AIS/Gyro/Log |         |       |        |        |
-  | Polar Radar + Sim |         |       |        |        |
-  +---------+---------+         |       |        |        |
-            | IPC (tele_svc)    |       |        |        |
-            v 50 Hz (Prio 22)   |       |        |        |
-  +-------------------+         |       |        |        |
-  | nereus_estimator  |<--------+       |        |        |
-  | 9-State DO-EKF    |                 |        |        |
-  | NIS Gate + Radar  |                 |        |        |
-  +---------+---------+                 |        |        |
-            | IPC (est_svc)             |        |        |
-            v 10 Hz (Prio 20)           v        |        |
-  +-------------------+  IPC (28ms)  +--+--------+--+     |
-  | nereus_predictor  |<============>| nereus_neural|     |
-  | Risk-Adaptive     |  neural_svc  | Pure C++20   |     |
-  | IMEX SE(2) + MMG  |  (Prio 16)   | .nrtw Engine |     |
-  | Tier 0..4 Fallback|              | HetCov + OOD |     |
-  +---------+---------+              +--------------+     |
-            | Zero-Copy SHM (PredictionBundle)            |
-            v 10 Hz (Prio 21)                             |
-  +-------------------+                                   |
-  | nereus_collision  |<----------------------------------+
-  | Lin/NL CPA & TCPA |
-  | COLREG + HELMFISH |
-  +-------------------+
-```
+Telemetry publishes observations through shared memory. The estimator reads that publication first and can request telemetry over IPC. The predictor reads telemetry in shared memory and requests estimated state and, when needed, neural inference through native messages. Collision polls for new prediction generations, feeds risk results back to prediction, and makes simulator-only plan proposals available to telemetry. The supervisor owns the shared region and hosts the QNX resource manager, which reads the predictor's diagnostic slot. [Logical data flow](README.md#architecture) · [Service entry points](src/services/)
 
 ## 3. Core Mathematical & Prediction Pipeline
 
@@ -59,7 +24,7 @@ Why a multi-process microkernel architecture (and why QNX 8.0 fits naturally):
    - **Reference Baselines:** `CV`, exact Lie-group `SE(2)` `CTRV`, and damped `CAcc`.
    - **Calibrated 3-DOF Passive Physics (`TIER3`):** Semi-implicit `IMEX` solver (`solve_spd_3x3`) and exact `SE(2)` exponential pose step (`sinc_cosc`) + DO-EKF disturbance decay.
    - **Traffic 3-DOF Hydrodynamics (`TIER2`):** `MMG`-inspired hull/propeller/rudder/wind RK4 maneuvering integrator (`mmg_rk4_step`).
-   - **Pure-C++20 `.nrtw` Engine (`TIER4`):** Parses `NRTW0001` binaries (`src/inference/nrtw_weights.cpp`) with preallocated buffers (zero heap churn inside steady-state inference): dilated 1D TCN steering forecaster (`C4`), 3-seed Port-Hamiltonian residual encoder (`A5`), 5-NN `CausalKNNReferenceGate`, multi-horizon 6-slot blender (`B3`), operational plan-conditional branch (`E4`), and conformalized 37-D heteroscedastic covariance (`HetCov`). Out-of-the-box, [models/nereus_griffith.nrtw](models/nereus_griffith.nrtw) + [models/griffith_runtime_config.json](models/griffith_runtime_config.json) run the independently synthetic-trained **GRIFFITH (`GRIFFITH_B3_Causal_C4_TCN`)** pipeline cleanly across all 6 processes (with [models/nereus_open_baseline.nrtw](models/nereus_open_baseline.nrtw) preserved for neutral synthetic parity); if `nereus_neural` fails, times out (`28 ms`), hits OOD abstention, or omits `--weights`, `nereus_predictor` falls back immediately to `TIER3` passive `SE(2)` `IMEX` physics.
+   - **Pure-C++20 `.nrtw` Engine (`TIER4`):** Parses `NRTW0001` binaries (`src/inference/nrtw_weights.cpp`) with reusable work buffers: dilated 1D TCN steering forecaster (`C4`), 3-seed Port-Hamiltonian residual encoder (`A5`), 5-NN `CausalKNNReferenceGate`, multi-horizon 6-slot blender (`B3`), operational plan-conditional branch (`E4`), and conformalized 37-D heteroscedastic covariance (`HetCov`). Out-of-the-box, [models/nereus_griffith.nrtw](models/nereus_griffith.nrtw) + [models/griffith_runtime_config.json](models/griffith_runtime_config.json) run the independently synthetic-trained **GRIFFITH (`GRIFFITH_B3_Causal_C4_TCN`)** pipeline cleanly across all 6 processes (with [models/nereus_open_baseline.nrtw](models/nereus_open_baseline.nrtw) preserved for neutral synthetic parity); if `nereus_neural` fails, times out (`28 ms`), hits OOD abstention, or omits `--weights`, `nereus_predictor` falls back immediately to `TIER3` passive `SE(2)` `IMEX` physics.
 
 3. **Collision-Risk & Risk-Adaptive Scheduling (`src/collision/`, `src/scheduler/`):**
    - Evaluates linear CV CPA/TCPA, nonlinear `SE(2)` trajectory CPA/TCPA, and analytical radial safety-domain intrusion probability using combined own + target covariances.
@@ -69,3 +34,11 @@ Why a multi-process microkernel architecture (and why QNX 8.0 fits naturally):
 
 - All real-time estimation, physics, inference, collision scoring, supervision, and HTTP/JSON serving execute in native C++20 processes (`QNX 8.0`, `Linux POSIX`, or `Windows`).
 - Only the browser client rendering [visualization/index.html](visualization/index.html) runs externally over HTTP/SSE port `8090`.
+
+## 5. Phase V audit candidate lifecycle and IPC
+
+- The QNX diagnostic dispatcher uses a 50 ms receive timeout. Its thread frees the dispatch context on exit. The supervisor joins the thread, then detaches the registration and destroys the dispatch object. The timeout bounds the idle receive on the tested path. Handler execution and thread scheduling also contribute to shutdown time. [QNX dispatch timeout](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/d/dispatch_timeout.html), [QNX detach semantics](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/r/resmgr_detach.html)
+- The diagnostic node follows `NEREUS_RT_NS`. Each read beginning at offset zero captures a bounded, coherent predictor status snapshot. Partial reads on the same open binding use that captured view. The service reports `unavailable` or `stale` when appropriate. The Phase V shared-memory ABI is version 7 and all cooperating binaries must be deployed together.
+- A connected IPC client gives the request and reply transfer one wait budget. Linux uses nonblocking Unix-domain stream sockets. Windows uses overlapped named-pipe operations and drains completions after cancellation. Either host client closes the connection after a failed transaction so the caller can reconnect on a clean stream. A host server can retain an idle connection if its receive times out before any request-header bytes arrive. QNX applies one kernel timeout across the blocked send and reply phases of `MsgSendv`. Connection setup, QNX framing and CRC work, Windows cancellation cleanup, and scheduler resumption can add time to the caller's observed duration. [QNX timeout flags](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/t/timertimeout.html), [Windows cancellation semantics](https://learn.microsoft.com/en-us/windows/win32/FileIO/cancelioex-func)
+- POSIX shared-memory names have one exclusive owner and the new object is created with mode `0600`. QNX disables and locks the physical-memory mapping ability for the process and descendants. Existing UID, required scheduling and public-channel abilities, and the rest of the system security policy define the remaining privilege boundary. [QNX ability configuration](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/p/procmgr_ability.html)
+- The collision worker polls for changed prediction publications with a 4 ms configured interval, alongside its configured pacing, freshness checks, and planner budgets. [Collision worker](src/services/nereus_collision_main.cpp)
