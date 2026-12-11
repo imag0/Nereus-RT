@@ -264,7 +264,7 @@ int main() {
                 uint64_t now_ns = platform::monotonic_now_ns();
                 CandidateManoeuvrePlan latest_plan{};
                 HelmfishWorkStatus work_snapshot;
-                const bool eco_requested = fc.helmfish_profile == SearchProfile::ECO;
+                const bool eco_requested = fc.helmfish_eco_enabled != 0;
                 const uint64_t gate_cpu_begin = eco_requested && exp_enabled ? thread_cpu_time_ns() : 0;
                 const uint64_t gate_cycles_begin = eco_requested && exp_enabled ? thread_cpu_cycles() : 0;
                 EcoObservation observation;
@@ -305,7 +305,7 @@ int main() {
                     }
                     HelmfishEcoGate::Decision decision;
                     if (eco_requested && exp_enabled) decision = eco.check(observation, certificate, *plan_out_ptr);
-                    else if (exp_enabled) decision.reason = EcoReason::PROFILE_AUTO;
+                    else if (exp_enabled) decision.reason = EcoReason::ECO_OFF;
                     if (decision.invalidate) {
                         ++work.plan_invalidations;
                         ++planning_generation;
@@ -355,7 +355,7 @@ int main() {
                         last_strat_run_ns = now_ns;
                         job_in_ptr->exp_enabled = exp_enabled;
                         job_in_ptr->swarm_active = (fc.swarm_enabled != 0 && fc.swarm_ratio_pct > 0);
-                        job_in_ptr->profile_override = eco_requested ? SearchProfile::AUTO : fc.helmfish_profile;
+                        job_in_ptr->profile_override = fc.helmfish_profile;
                         job_in_ptr->reset_epoch = pred.reset_epoch;
                         job_in_ptr->generation = planning_generation;
                         job_in_ptr->observation = observation;

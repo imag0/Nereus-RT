@@ -20,9 +20,9 @@ namespace nereus_rt::ipc {
 inline constexpr uint32_t kWireMagic = 0x4E525431u;  // "NRT1"
 inline constexpr uint32_t kShmMagic = 0x4E525348u;   // "NRSH"
 #ifdef NEREUS_PLATFORM_WINDOWS
-inline constexpr uint32_t kShmVersion = 9;
+inline constexpr uint32_t kShmVersion = 10;
 #else
-inline constexpr uint32_t kShmVersion = 8;
+inline constexpr uint32_t kShmVersion = 9;
 #endif
 
 enum class MsgType : uint16_t {

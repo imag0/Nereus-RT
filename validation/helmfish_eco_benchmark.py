@@ -265,23 +265,22 @@ def run_case(args, key, arm, rep):
         proc = sp.Popen(cmd, cwd=tempfile.gettempdir(), env=env, stdout=log, stderr=log)
         try:
             initial = wait_until(base, lambda s: all(p["pid"] for p in s["processes"]))
-            if initial["helmfish"]["effective_profile"] != "DISABLED":
-                raise RuntimeError("strategic search default is not disabled")
+            check_startup(initial)
             processes = Processes(initial)
             cores = processes.contend() if stress else []
             api(base, action="encounter_director", enabled=False)
             api(base, action="world_seed", seed=SEED)
             api(base, action="set_scenario", scenario=scenario)
-            api(base, action="helmfish_profile", profile=arm)
+            api(base, action="helmfish_eco", enabled=arm == "eco")
             try:
                 api(base, action="helmfish_profile", profile="invalid-fixture")
                 raise RuntimeError("unknown strategic profile was accepted")
             except urllib.error.HTTPError as error:
                 if error.code != 400:
                     raise
-            api(base, action="nav_mode", mode="experimental")
             wait_until(base, lambda s: s["sim_time_s"] >= 3.6 and s["collision_evaluated_count"] == contacts
-                       and s["helmfish"]["requested_profile"] == arm.upper())
+                       and s["helmfish"]["requested_profile"] == "AUTO"
+                       and s["helmfish"]["eco_requested"] == (arm == "eco"))
             cpu0 = processes.snapshot()
             started = time.perf_counter()
             observer = sp.Popen([args.build / ("nereus_validation_timing"+exe), str(seconds)],
@@ -316,6 +315,53 @@ def run_case(args, key, arm, rep):
     return result
 
 
+def check_startup(state):
+    work = state["helmfish"]
+    if (state["fault_controls"]["nav_mode"] != "EXPERIMENTAL_AVOIDANCE"
+            or work["requested_profile"] != "AUTO" or work["eco_requested"]):
+        raise RuntimeError("expected Strategic avoidance with AUTO and ECO off at startup")
+
+
+def probe_profiles(base):
+    initial = wait_until(base, lambda s: s["helmfish"]["searches_executed"] > 0)
+    check_startup(initial)
+    api(base, action="encounter_director", enabled=False)
+    api(base, action="set_scenario", scenario="open_sea")
+    api(base, action="helmfish_eco", enabled=True)
+    evidence = {"platform": initial["runtime_platform"], "genuine_qnx": initial["genuine_qnx"],
+                "startup": sample(initial, 0), "profiles": {}}
+    for selected, resolved in (("auto", "NORMAL"), ("normal", "NORMAL"), ("deep", "DEEP"),
+                               ("emergency", "EMERGENCY"), ("swarm", "SWARM_SURVIVAL")):
+        before = api(base)["helmfish"]["searches_avoided"]
+        api(base, action="helmfish_profile", profile=selected)
+        api(base, action="traffic_behavior", behavior="independent")
+        requested = resolved if selected != "auto" else "AUTO"
+        active = wait_until(base, lambda s: s["helmfish"]["eco_active"]
+                            and s["helmfish"]["requested_profile"] == requested
+                            and s["helmfish"]["effective_search_profile"] == resolved
+                            and s["helmfish"]["searches_avoided"] > before
+                            and s["collision_evaluated_count"] == 6)
+        started = time.perf_counter()
+        api(base, action="traffic_behavior", behavior="stress")
+        override = wait_until(base, lambda s: not s["helmfish"]["eco_active"]
+                              and s["helmfish"]["eco_requested"]
+                              and s["helmfish"]["effective_search_profile"] == resolved
+                              and s["helmfish"]["searches_executed"] > active["helmfish"]["searches_executed"]
+                              and s["helmfish"]["safety_overrides"] > active["helmfish"]["safety_overrides"]
+                              and s["collision_evaluated_count"] == 6)
+        evidence["profiles"][requested] = {"active": sample(active, 0), "override": sample(override, 0),
+                                          "sampled_override_upper_ms": (time.perf_counter() - started) * 1000}
+    api(base, action="helmfish_eco", enabled=False)
+    off = wait_until(base, lambda s: not s["helmfish"]["eco_requested"]
+                     and s["helmfish"]["effective_profile"] == "SWARM_SURVIVAL")
+    api(base, action="nav_mode", mode="route")
+    disabled = wait_until(base, lambda s: s["nav_mode"] == "ROUTE_FOLLOWING"
+                          and s["helmfish"]["effective_profile"] == "DISABLED"
+                          and not s["experimental_plan"]["enabled"] and s["collision_evaluated_count"] == 6)
+    evidence.update(eco_off=sample(off, 0), planner_disabled=sample(disabled, 0))
+    return evidence
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", type=Path)
@@ -326,18 +372,22 @@ def main():
     parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     parser.add_argument("--burn", type=int)
     parser.add_argument("--probe", help="Run an activation and override check against a dedicated validation instance")
+    parser.add_argument("--profiles-probe", help="Verify ECO and full effort under every profile on a validation instance")
     args = parser.parse_args()
     if args.burn is not None:
         burn(args.burn)
         return
+    if args.profiles_probe:
+        result = probe_profiles(args.profiles_probe)
+        args.out.write_text(json.dumps(result, indent=2))
+        print(result["platform"], ", ".join(result["profiles"]), flush=True)
+        return
     if args.probe:
-        initial = wait_until(args.probe, lambda s: s["collision_evaluated_count"] > 0)
-        if initial["helmfish"]["effective_profile"] != "DISABLED":
-            raise RuntimeError("planner was enabled at startup")
+        initial = wait_until(args.probe, lambda s: s["helmfish"]["searches_executed"] > 0)
+        check_startup(initial)
         for action in ({"action":"encounter_director","enabled":False},
                        {"action":"set_scenario","scenario":"open_sea"},
-                       {"action":"helmfish_profile","profile":"eco"},
-                       {"action":"nav_mode","mode":"experimental"}):
+                       {"action":"helmfish_eco","enabled":True}):
             api(args.probe, **action)
         activated = time.perf_counter()
         active = wait_until(args.probe, lambda s: s["helmfish"]["eco_active"])
@@ -361,7 +411,7 @@ def main():
                    ("fallback", fallback), ("disabled", disabled))}
         result["platform"] = active["runtime_platform"]
         result["genuine_qnx"] = active["genuine_qnx"]
-        result["sampled_activation_upper_ms_from_nav_ack"] = activation_ms
+        result["sampled_activation_upper_ms_from_eco_ack"] = activation_ms
         result["sampled_override_upper_ms"] = upper_ms
         args.out.write_text(json.dumps(result, indent=2))
         print(result["platform"], f"override observed within {upper_ms:.1f} ms", flush=True)

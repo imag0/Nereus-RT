@@ -78,7 +78,7 @@ EcoReason change_from(const EcoObservation& old, const EcoObservation& now, bool
 const char* eco_reason_name(EcoReason reason) {
     switch (reason) {
         case EcoReason::DISABLED: return "STRATEGIC_DISABLED";
-        case EcoReason::PROFILE_AUTO: return "ECO_NOT_REQUESTED";
+        case EcoReason::ECO_OFF: return "ECO_NOT_REQUESTED";
         case EcoReason::INELIGIBLE_WATERS: return "NAVIGATION_CONSTRAINT";
         case EcoReason::INVALID_INPUT: return "INPUT_UNAVAILABLE";
         case EcoReason::TRAFFIC_RISK: return "TRAFFIC_RISK_OR_COMPLEXITY";

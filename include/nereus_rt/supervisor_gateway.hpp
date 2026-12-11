@@ -71,6 +71,7 @@ public:
     std::string build_recorder_json();
     std::string handle_fault_post(const std::string& body, int& status);
     std::string cfg_file;
+    NavOperatingMode startup_nav_mode = NavOperatingMode::EXPERIMENTAL_AVOIDANCE;
 #ifdef NEREUS_PLATFORM_WINDOWS
     std::string weights_file;
     std::string manifest_file;

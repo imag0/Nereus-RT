@@ -64,7 +64,7 @@ class Target:
             environment.extend((f"NEREUS_RT_NEURAL_TRACE={remote}/service-neural.csv",
                                 f"NEREUS_RT_ESTIMATOR_TRACE={remote}/service-estimator.csv"))
         startup = (f"mkdir -p {remote} && ( {' '.join(environment)} bin/nereus_supervisor --asset-root . "
-                   f"--viz-dir visualization --scenario port_approach --targets {self.args.targets} "
+                   f"--viz-dir visualization --scenario port_approach --nav-mode route --targets {self.args.targets} "
                    f"--http-port {self.args.port} --duration {seconds} </dev/null >{remote}/supervisor.txt 2>&1 & "
                    f"echo $! )")
         pid = int(self.staged(startup))

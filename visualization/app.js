@@ -239,9 +239,14 @@ function ingestSnapshot(raw) {
     const tv = tMap[raw.fault_controls.traffic_behavior] || 'independent';
     if (selTb.value !== tv) selTb.value = tv;
   }
+  const ecoToggle = document.getElementById('chkHelmfishEco');
+  if (ecoToggle && document.activeElement !== ecoToggle &&
+      typeof raw.fault_controls?.helmfish_eco_enabled === 'boolean') {
+    ecoToggle.checked = raw.fault_controls.helmfish_eco_enabled;
+  }
   const selHp = document.getElementById('selHelmfishProfile');
   if (selHp && document.activeElement !== selHp && raw.fault_controls?.helmfish_profile) {
-    const hMap = { AUTO: 'auto', ECO: 'eco', NORMAL: 'normal', DEEP: 'deep', EMERGENCY: 'emergency', SWARM_SURVIVAL: 'swarm' };
+    const hMap = { AUTO: 'auto', NORMAL: 'normal', DEEP: 'deep', EMERGENCY: 'emergency', SWARM_SURVIVAL: 'swarm' };
     const hv = hMap[raw.fault_controls.helmfish_profile] || 'auto';
     if (selHp.value !== hv) selHp.value = hv;
   }
@@ -355,6 +360,7 @@ function setTargetCount(val) { postControl({ action: 'target_count', count: Numb
 function changeScenario(name) { cachedWorldKey = ''; postControl({ action: 'set_scenario', scenario: name }); }
 function changeNavMode(mode) { postControl({ action: 'nav_mode', mode }); }
 function changeTrafficBehavior(behavior) { postControl({ action: 'traffic_behavior', behavior }); }
+function changeHelmfishEco(enabled) { postControl({ action: 'helmfish_eco', enabled }); }
 function changeHelmfishProfile(profile) { postControl({ action: 'helmfish_profile', profile }); }
 function toggleRestrictedVis() { injectFault('restricted_visibility', !restrictedVisFlag); }
 function setSimSpeed(mult) { postControl({ action: 'sim_speed', multiplier: Number(mult) }); }
@@ -1611,8 +1617,10 @@ function updateDomPanels(state) {
 
   // Right Engineering HELMFISH panel
   setText('hfEngProfBadge', profStr);
-  setText('hfEngRequest', hw?.requested_profile ?? '--');
-  setText('hfEngEcoState', hw?.enabled ? (hw.eco_active ? 'Enabled · Active' : hw.eco_eligible ? 'Enabled · Eligible' : 'Enabled · Inactive') : 'Disabled');
+  setText('hfEngRequest', hw ? `${hw.requested_profile} / ${hw.effective_search_profile}` : '--');
+  const plannerLabel = hw?.enabled ? 'Enabled' : (profStr === 'DISABLED' ? 'Disabled' : 'Waiting');
+  const ecoLabel = !hw?.eco_requested ? 'Off' : hw.eco_active ? 'Active' : hw.eco_eligible ? 'Eligible' : 'Standby';
+  setText('hfEngEcoState', `${plannerLabel} / ${ecoLabel}`);
   setText('hfEngEcoReason', hw ? `${hw.reason} / ${hw.last_transition}` : '--');
   setText('hfEngEcoSearches', `${hw?.searches_executed ?? 0} / ${hw?.searches_avoided ?? 0}`);
   setText('hfEngEcoReuse', `${hw?.plan_reuses ?? 0} / ${hw?.plan_invalidations ?? 0} / ${hw?.safety_overrides ?? 0}`);

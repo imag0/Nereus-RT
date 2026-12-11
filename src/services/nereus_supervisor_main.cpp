@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <csignal>
+#include <cstdio>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -41,6 +42,7 @@ int main(int argc, char** argv) {
     std::string asset_root = ".";
     std::string viz_dir = "visualization";
     std::string scenario = "port_approach";
+    std::string nav_mode;
     uint16_t http_port = 8090;
     int duration_s = 0;  // 0 = run indefinitely
     uint32_t initial_targets = 6;
@@ -51,6 +53,7 @@ int main(int argc, char** argv) {
         if (a == "--asset-root" && i + 1 < argc) asset_root = argv[++i];
         else if (a == "--viz-dir" && i + 1 < argc) viz_dir = argv[++i];
         else if (a == "--scenario" && i + 1 < argc) scenario = argv[++i];
+        else if (a == "--nav-mode" && i + 1 < argc) nav_mode = argv[++i];
         else if (a == "--http-port" && i + 1 < argc) http_port = static_cast<uint16_t>(std::stoi(argv[++i]));
         else if (a == "--duration" && i + 1 < argc) duration_s = std::stoi(argv[++i]);
         else if (a == "--targets" && i + 1 < argc) initial_targets = static_cast<uint32_t>(std::stoi(argv[++i]));
@@ -61,6 +64,10 @@ int main(int argc, char** argv) {
     viz_dir = path_utf8(fs::absolute(utf8_path(viz_dir)).lexically_normal());
     bin_dir = path_utf8(fs::absolute(utf8_path(bin_dir)).lexically_normal());
 #endif
+    if (!nav_mode.empty() && nav_mode != "route" && nav_mode != "scripted" && nav_mode != "experimental") {
+        std::cerr << "Invalid --nav-mode. Use route, scripted or experimental.\n";
+        return 2;
+    }
 
     if (!platform::drop_excess_privileges() && platform::is_genuine_qnx()) {
         platform::log_rt_event("SUPERVISOR", 1, "QNX ability configuration failed");
@@ -74,14 +81,16 @@ int main(int argc, char** argv) {
         std::cerr << "FATAL: Failed to allocate SharedStateRegion\n";
         return 1;
     }
-    ctx.shm.ptr()->fault_ctrl.target_vessel_count = initial_targets;
-    ctx.shm.ptr()->fault_ctrl.adaptive_scheduling_enabled = 1;
+    auto& controls = ctx.shm.ptr()->fault_ctrl;
+    controls.target_vessel_count = initial_targets;
+    std::snprintf(controls.scenario_name, sizeof(controls.scenario_name), "%s", scenario.c_str());
     ctx.shm.ptr()->route_plan = RoutePlanner::build_preset_route(scenario);
-    if (scenario == "turning_circle") {
-        ctx.shm.ptr()->fault_ctrl.nav_mode = NavOperatingMode::SCRIPTED_ENCOUNTER;
-    }
+    if (nav_mode == "route") ctx.startup_nav_mode = NavOperatingMode::ROUTE_FOLLOWING;
+    if (nav_mode == "scripted") ctx.startup_nav_mode = NavOperatingMode::SCRIPTED_ENCOUNTER;
+    controls.nav_mode = nav_mode.empty() && scenario == "turning_circle"
+        ? NavOperatingMode::SCRIPTED_ENCOUNTER : ctx.startup_nav_mode;
     if (scenario == "restricted_vis") {
-        ctx.shm.ptr()->fault_ctrl.restricted_visibility_active = 1;
+        controls.restricted_visibility_active = 1;
     }
 
     if (!platform::start_qnx_resource_manager(&ctx.shm) && platform::is_genuine_qnx()) {

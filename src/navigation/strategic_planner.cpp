@@ -509,7 +509,6 @@ const char* StrategicNavigator::profile_name(SearchProfile p) {
         case SearchProfile::DEEP: return "DEEP";
         case SearchProfile::EMERGENCY: return "EMERGENCY";
         case SearchProfile::SWARM_SURVIVAL: return "SWARM_SURVIVAL";
-        case SearchProfile::ECO: return "ECO";
     }
     return "NORMAL";
 }
@@ -1410,7 +1409,7 @@ SearchProfile StrategicNavigator::resolve_search_profile(
     bool urgent_emergency,
     size_t nearby_threats
 ) const {
-    if (override_prof != SearchProfile::AUTO && override_prof != SearchProfile::ECO) return override_prof;
+    if (override_prof != SearchProfile::AUTO) return override_prof;
     if (swarm_active) return SearchProfile::SWARM_SURVIVAL;
     if (urgent_emergency) return SearchProfile::EMERGENCY;
     if (nearby_threats >= 10) return SearchProfile::DEEP;

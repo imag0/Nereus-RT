@@ -48,7 +48,7 @@ def supervisor(args, namespace, periodic=False):
     with (args.out / f"{namespace}-supervisor.txt").open("wb") as file:
         proc = subprocess.Popen([executable(args.build, "nereus_supervisor"),
                                 "--asset-root", str(ROOT), "--viz-dir", str(ROOT / "visualization"),
-                                "--scenario", "port_approach", "--targets", str(args.targets),
+                                "--scenario", "port_approach", "--nav-mode", "route", "--targets", str(args.targets),
                                 "--http-port", str(port), "--duration", str(duration)],
                                 cwd=ROOT, env=env, stdout=file, stderr=subprocess.STDOUT,
                                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)

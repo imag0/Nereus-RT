@@ -46,7 +46,7 @@
         <select id="selNavMode" class="ctl-sel" onchange="changeNavMode(this.value)">
           <option value="route">Route following</option>
           <option value="scripted">Scripted encounter</option>
-          <option value="experimental">Strategic avoidance</option>
+          <option value="experimental" selected>Strategic avoidance</option>
         </select>
       </label>
 
@@ -151,10 +151,12 @@
             <div id="stratDiagLine" class="strat-reason mono" style="opacity:0.86;">Normal route monitoring</div>
             <div id="stratPvLine" class="strat-pv mono">PV: Hold planned route</div>
             <div class="sched-row" style="margin-top:4px;">
-              <span class="lbl-sm">Profile</span>
+              <label class="lbl-sm" title="Reuse verified no-action plans when safe">
+                <input id="chkHelmfishEco" type="checkbox" onchange="changeHelmfishEco(this.checked)"> ECO
+              </label>
+              <label class="lbl-sm" for="selHelmfishProfile">Search profile</label>
               <select id="selHelmfishProfile" class="ctl-sel sm" onchange="changeHelmfishProfile(this.value)">
                 <option value="auto" selected>Auto</option>
-                <option value="eco">ECO (experimental)</option>
                 <option value="normal">Normal</option>
                 <option value="deep">Deep</option>
                 <option value="emergency">Emergency</option>
@@ -429,12 +431,12 @@
       <section class="rail-sec">
         <div class="sec-hdr">
           <h2>HELMFISH strategic search</h2>
-          <span id="hfEngProfBadge" class="sec-meta mono">DISABLED</span>
+          <span id="hfEngProfBadge" class="sec-meta mono">WAITING</span>
         </div>
         <div class="sec-body">
           <div class="prov-list mono" id="hfEngPanel">
-            <div><span>Requested profile</span><b id="hfEngRequest">AUTO</b></div>
-            <div><span>Planner / ECO</span><b id="hfEngEcoState">Disabled</b></div>
+            <div><span>Requested / evaluated search profile</span><b id="hfEngRequest">AUTO / WAITING</b></div>
+            <div><span>Planner / ECO</span><b id="hfEngEcoState">Waiting / Off</b></div>
             <div><span>Reason / last transition</span><b id="hfEngEcoReason">--</b></div>
             <div><span>Searches / avoided</span><b id="hfEngEcoSearches">0 / 0</b></div>
             <div><span>Reuse / invalidation / override</span><b id="hfEngEcoReuse">0 / 0 / 0</b></div>

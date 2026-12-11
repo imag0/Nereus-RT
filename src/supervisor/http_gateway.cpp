@@ -415,6 +415,7 @@ std::string SupervisorContext::build_state_json() {
     fobj["nav_mode"] = json::Value(nav_mode_str(fc.nav_mode));
     fobj["traffic_behavior"] = json::Value(traffic_behavior_str(fc.traffic_behavior));
     fobj["helmfish_profile"] = json::Value(StrategicNavigator::profile_name(fc.helmfish_profile));
+    fobj["helmfish_eco_enabled"] = json::Value(fc.helmfish_eco_enabled != 0);
     fobj["target_vessel_count"] = json::Value(fc.target_vessel_count);
     fobj["world_seed"] = json::Value(fc.world_seed);
     fobj["encounter_director_enabled"] = json::Value(fc.encounter_director_enabled != 0);
@@ -635,15 +636,18 @@ std::string SupervisorContext::build_state_json() {
         hw.reset_epoch == fc.reset_epoch && hw.control_seq == fc.helmfish_control_seq;
     const bool strategic_requested = fc.nav_mode == NavOperatingMode::EXPERIMENTAL_AVOIDANCE;
     const bool strategic_enabled = strategic_requested && work_fresh && !stale && hw.enabled;
-    const bool eco_active = strategic_enabled && fc.helmfish_profile == SearchProfile::ECO &&
-        avoid_buf.snapshot_valid && hw.active;
+    const bool eco_requested = fc.helmfish_eco_enabled != 0;
+    const bool plan_available = strategic_enabled && avoid_buf.snapshot_valid;
+    const bool eco_active = eco_requested && plan_available && hw.active;
+    const char* effective_search = !strategic_requested ? "DISABLED"
+        : (!plan_available ? "WAITING" : StrategicNavigator::profile_name(avoid_buf.search_profile));
     json::Object helmfish;
     helmfish["requested_profile"] = json::Value(StrategicNavigator::profile_name(fc.helmfish_profile));
-    helmfish["effective_profile"] = json::Value(!strategic_requested ? "DISABLED"
-        : (!strategic_enabled || !avoid_buf.snapshot_valid ? "WAITING"
-        : (eco_active ? "ECO" : StrategicNavigator::profile_name(avoid_buf.search_profile))));
+    helmfish["effective_profile"] = json::Value(eco_active ? "ECO" : effective_search);
+    helmfish["effective_search_profile"] = json::Value(effective_search);
     helmfish["enabled"] = json::Value(strategic_enabled);
-    helmfish["eco_eligible"] = json::Value(strategic_enabled && fc.helmfish_profile == SearchProfile::ECO && hw.eligible);
+    helmfish["eco_requested"] = json::Value(eco_requested);
+    helmfish["eco_eligible"] = json::Value(strategic_enabled && eco_requested && hw.eligible);
     helmfish["eco_active"] = json::Value(eco_active);
     helmfish["reason"] = json::Value(eco_reason_name(!strategic_requested ? EcoReason::DISABLED
         : (!strategic_enabled ? EcoReason::INVALID_INPUT : hw.reason)));
@@ -1335,11 +1339,25 @@ std::string SupervisorContext::handle_fault_post(const std::string& body, int& s
                     double sp = j.get("multiplier").as_double(1.0);
                     fc.sim_speed_multiplier = clamp_val(sp, 0.0, 10.0);
                     detail = " -> " + std::to_string(fc.sim_speed_multiplier) + "x";
+                } else if (action == "helmfish_eco") {
+                    if (!j.get("enabled").is_bool()) {
+                        status = 400;
+                        return "{\"ok\":false,\"error\":\"invalid_helmfish_eco_setting\"}";
+                    }
+                    const uint8_t enabled = j.get("enabled").as_bool() ? 1 : 0;
+                    if (enabled != fc.helmfish_eco_enabled) ++fc.helmfish_control_seq;
+                    fc.helmfish_eco_enabled = enabled;
+                    detail = enabled ? " enabled" : " disabled";
                 } else if (action == "helmfish_profile") {
                     const auto& hp = j.get("profile").as_string();
-                    SearchProfile requested;
+                    SearchProfile requested = fc.helmfish_profile;
                     if (hp == "auto" || hp == "AUTO") requested = SearchProfile::AUTO;
-                    else if (hp == "eco" || hp == "ECO") requested = SearchProfile::ECO;
+                    else if (hp == "eco" || hp == "ECO") {
+                        // Keep the previous review's ECO request compatible with the independent toggle.
+                        if (!fc.helmfish_eco_enabled) ++fc.helmfish_control_seq;
+                        fc.helmfish_eco_enabled = 1;
+                        detail = " -> ECO enabled";
+                    }
                     else if (hp == "normal" || hp == "NORMAL") requested = SearchProfile::NORMAL;
                     else if (hp == "deep" || hp == "DEEP") requested = SearchProfile::DEEP;
                     else if (hp == "emergency" || hp == "EMERGENCY") requested = SearchProfile::EMERGENCY;
@@ -1350,7 +1368,7 @@ std::string SupervisorContext::handle_fault_post(const std::string& body, int& s
                     }
                     if (requested != fc.helmfish_profile) ++fc.helmfish_control_seq;
                     fc.helmfish_profile = requested;
-                    detail = " -> " + std::string(StrategicNavigator::profile_name(fc.helmfish_profile));
+                    if (detail.empty()) detail = " -> " + std::string(StrategicNavigator::profile_name(requested));
                 } else if (action == "set_scenario") {
                     std::string sc = j.get("scenario").as_string();
                     if (!sc.empty()) {
@@ -1365,6 +1383,7 @@ std::string SupervisorContext::handle_fault_post(const std::string& body, int& s
                         uint8_t saved_swp = fc.swarm_ratio_pct;
                         double saved_spd = fc.sim_speed_multiplier;
                         SearchProfile saved_hp = fc.helmfish_profile;
+                        uint8_t saved_eco = fc.helmfish_eco_enabled;
                         uint32_t next_ep = fc.reset_epoch + 1;
                         uint32_t next_rseq = fc.route_edit_seq + 1;
                         fc = FaultControlState{};
@@ -1379,6 +1398,7 @@ std::string SupervisorContext::handle_fault_post(const std::string& body, int& s
                         fc.swarm_ratio_pct = saved_swp;
                         fc.sim_speed_multiplier = saved_spd;
                         fc.helmfish_profile = saved_hp;
+                        fc.helmfish_eco_enabled = saved_eco;
                         fc.reset_epoch = next_ep;
                         fc.route_edit_seq = next_rseq;
                         if (sc == "restricted_vis") fc.restricted_visibility_active = 1;
@@ -1409,6 +1429,7 @@ std::string SupervisorContext::handle_fault_post(const std::string& body, int& s
                     uint8_t saved_pcp = fc.enable_plan_conditioned_preview;
                     std::string cur_sc(fc.scenario_name);
                     fc = FaultControlState{};
+                    fc.nav_mode = startup_nav_mode;
                     fc.target_vessel_count = saved_targets;
                     fc.traffic_behavior = saved_tb;
                     fc.enable_plan_conditioned_preview = saved_pcp;

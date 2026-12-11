@@ -20,8 +20,8 @@ This document explicitly distinguishes what is built and verified from current t
    - COLREG logic covers deterministic kinematics for Part B Rules 2, 5–10, and 13–19; sound/light signals, day shapes, dynamic bathymetry, and human bridge watchkeeping are outside scope.
 
 5. **HELMFISH Experimental Scope & Physical Entrapments:**
-   - NEREUS RT defaults to **open-loop `ROUTE_FOLLOWING`**.
-   - `EXPERIMENTAL_AVOIDANCE` (HELMFISH) is an opt-in research planner searching up to `600 s` across `<= 96` top prioritized threats and `<= 6` sequential legs; under physically inescapable entrapments, it reports `infeasible=1` (`UNRESOLVED_COLLISION_RISK` / `EMERGENCY_RISK_MINIMIZATION`) and executes least-risk separation maximization rather than claiming false safety.
+   - The HELMFISH ECO review build starts in `EXPERIMENTAL_AVOIDANCE`. Open-loop `ROUTE_FOLLOWING` remains selectable.
+   - `EXPERIMENTAL_AVOIDANCE` (HELMFISH) is a simulator research planner searching up to `600 s` across `<= 96` top prioritized threats and `<= 6` sequential legs. Under physically inescapable entrapments, it reports `infeasible=1` (`UNRESOLVED_COLLISION_RISK` / `EMERGENCY_RISK_MINIMIZATION`) and executes least-risk separation maximization.
    - Some fixed-clock settings exhaust the search at different depths and still violate the port-approach replan and overtaking recovery assertions. The tested wall-clock regressions cover the named fixtures and profiles. [Phase V results](Validations.md#phase-v-independent-audit-corrections)
 
 6. **Endurance Testing Scope:**

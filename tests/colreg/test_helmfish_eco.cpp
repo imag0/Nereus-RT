@@ -110,7 +110,7 @@ struct PairedResult {
     std::vector<Control4> commands;
 };
 
-PairedResult run_closed_loop(std::string_view scenario, bool eco, uint64_t seed) {
+PairedResult run_closed_loop(std::string_view scenario, SearchProfile profile, bool eco, uint64_t seed) {
     PairedResult result;
     auto pred = std::make_unique<ipc::PredictionBundle>();
     auto risks = std::make_unique<ipc::CollisionRiskBundle>();
@@ -137,7 +137,8 @@ PairedResult run_closed_loop(std::string_view scenario, bool eco, uint64_t seed)
     plan.snapshot_valid = 0;
     FaultControlState fc;
     fc.nav_mode = NavOperatingMode::EXPERIMENTAL_AVOIDANCE;
-    fc.helmfish_profile = eco ? SearchProfile::ECO : SearchProfile::AUTO;
+    fc.helmfish_profile = profile;
+    fc.helmfish_eco_enabled = eco;
     State6 own{0, 0, 0, 6, 0, 0};
     Control4 applied{0.0, 16.0, 0.0, 0.0};
     pred->env_preset = EnvironmentPreset::OPEN_SEA;
@@ -188,7 +189,8 @@ PairedResult run_closed_loop(std::string_view scenario, bool eco, uint64_t seed)
         require(risks->target_count == 6, "collision evaluation skipped a tracked target");
 
         const auto observation = observe_eco_inputs(*pred, *risks, fc, pred->monotonic_ns);
-        const auto decision = eco ? gate.check(observation, certificate, plan) : HelmfishEcoGate::Decision{};
+        const auto decision = fc.helmfish_eco_enabled
+            ? gate.check(observation, certificate, plan) : HelmfishEcoGate::Decision{};
         if (decision.invalidate) plan.snapshot_valid = 0;
         if (decision.safety_override) ++result.overrides;
         if (decision.reuse && step >= 50) ++result.post_transition_reuse;
@@ -200,7 +202,9 @@ PairedResult run_closed_loop(std::string_view scenario, bool eco, uint64_t seed)
                 plan = planner->evaluate(t, step, pred->monotonic_ns, fc.reset_epoch, true,
                     pred->visibility, pred->waterway, own, pred->route_progress,
                     pred->targets, pred->target_preds, risks->risks, risks->target_count,
-                    SearchProfile::AUTO, false, nullptr, 0, &voyage);
+                    fc.helmfish_profile, false, nullptr, 0, &voyage);
+                require(profile == SearchProfile::AUTO || plan.search_profile == profile,
+                        "ECO changed the selected search profile");
                 certificate = observation;
                 ++result.executed;
             }
@@ -229,8 +233,9 @@ PairedResult run_closed_loop(std::string_view scenario, bool eco, uint64_t seed)
     return result;
 }
 
-void emit(std::string_view scenario, uint64_t seed, std::string_view mode, const PairedResult& value) {
-    std::cout << scenario << ',' << seed << ',' << mode << ',' << value.executed << ',' << value.skipped << ','
+void emit(std::string_view scenario, uint64_t seed, SearchProfile profile, bool eco, const PairedResult& value) {
+    std::cout << scenario << ',' << seed << ',' << StrategicNavigator::profile_name(profile) << ','
+              << (eco ? "ECO" : "BASE") << ',' << value.executed << ',' << value.skipped << ','
               << value.overrides << ',' << value.risk_events << ',' << value.invalid_plans << ','
               << value.unresolved << ',' << value.rule_flags << ',' << value.min_range << ','
               << value.min_cpa << ',' << value.peak_xte << '\n';
@@ -239,23 +244,26 @@ void emit(std::string_view scenario, uint64_t seed, std::string_view mode, const
 
 int main() try {
     test_certificate();
-    std::cout << "case,seed,arm,executed,avoided,overrides,risk_events,invalid_plans,unresolved_frames,"
+    std::cout << "case,seed,profile,arm,executed,avoided,overrides,risk_events,invalid_plans,unresolved_frames,"
                  "rule_screen_flags,min_range_m,min_cpa_m,peak_xte_m\n";
     for (const uint64_t seed : {20261215ULL, 424242ULL, 777777ULL}) {
-        for (const std::string_view scenario : {"clear", "crossing", "head-on", "overtaking", "rapid-change"}) {
-            const auto normal = run_closed_loop(scenario, false, seed);
-            const auto eco = run_closed_loop(scenario, true, seed);
-            emit(scenario, seed, "AUTO", normal);
-            emit(scenario, seed, "ECO", eco);
-            require(eco.skipped > 0, "clear interval never entered ECO");
-            require(eco.executed < normal.executed, "ECO did not avoid actual planner calls");
-            if (scenario != "clear") {
-                require(eco.overrides > 0 && eco.post_transition_reuse == 0, "encounter did not force normal effort");
+        for (const auto profile : {SearchProfile::AUTO, SearchProfile::NORMAL, SearchProfile::DEEP,
+                                   SearchProfile::EMERGENCY, SearchProfile::SWARM_SURVIVAL}) {
+            for (const std::string_view scenario : {"clear", "crossing", "head-on", "overtaking", "rapid-change"}) {
+                const auto normal = run_closed_loop(scenario, profile, false, seed);
+                const auto eco = run_closed_loop(scenario, profile, true, seed);
+                emit(scenario, seed, profile, false, normal);
+                emit(scenario, seed, profile, true, eco);
+                require(eco.skipped > 0, "clear interval never entered ECO");
+                require(eco.executed < normal.executed, "ECO did not avoid actual planner calls");
+                if (scenario != "clear") {
+                    require(eco.overrides > 0 && eco.post_transition_reuse == 0, "encounter did not force full effort");
+                }
+                require(eco.states == normal.states && eco.commands == normal.commands,
+                        "paired deterministic closed-loop commands or states differed");
+                require(eco.invalid_plans == normal.invalid_plans && eco.rule_flags == normal.rule_flags &&
+                        eco.unresolved == normal.unresolved, "paired plan validity or rule screen differed");
             }
-            require(eco.states == normal.states && eco.commands == normal.commands,
-                    "paired deterministic closed-loop commands or states differed");
-            require(eco.invalid_plans == normal.invalid_plans && eco.rule_flags == normal.rule_flags &&
-                    eco.unresolved == normal.unresolved, "paired plan validity or rule screen differed");
         }
     }
     return 0;

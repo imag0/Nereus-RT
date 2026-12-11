@@ -24,7 +24,7 @@ The launchers look for the seven application binaries under `bin/` and load `mod
 
 On the Windows v1.1.1 candidate, open **Engineering → Neural inference** for readiness, inference mode, latency, current budget and model paths. The packaged GRIFFITH model uses one seed. If startup reports a missing file or model verification failure, compare the ZIP's SHA-256 with the provided checksum and re-extract the full ZIP. The supervisor console records launch and worker exit codes.
 
-The separate HELMFISH ECO review build adds an opt-in **ECO (experimental)** profile. Select Strategic avoidance to enable the planner, then select ECO and check **Engineering → HELMFISH strategic search**. See [HELMFISH ECO](HELMFISH_ECO.md) for its eligibility limits and matched validation method.
+The separate HELMFISH ECO review build starts in **Strategic avoidance** with the **Auto** search profile. Enable **ECO** before choosing any search profile and check **Engineering → HELMFISH strategic search**. To launch in Route following, use `-NavMode route` on Windows or `--nav-mode route` on Linux. See [HELMFISH ECO](HELMFISH_ECO.md) for eligibility and validation.
 
 Use `-Port 8091` on Windows or `--http-port 8091` on Linux if port 8090 is occupied. From this folder, run `bin\nereus_rt_cli.exe --steps 100` on Windows or `./bin/nereus_rt_cli --steps 100` on Linux for a short headless demonstration.
 

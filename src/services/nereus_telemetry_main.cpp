@@ -71,7 +71,7 @@ int main(int argc, char** argv) {
 
     std::mutex snap_mu;
     auto latest_ptr = std::make_unique<TelemetrySnapshot>();
-    gen.step_and_emit_into(0.02, FaultControlState{}, *latest_ptr);
+    gen.step_and_emit_into(0.02, shm.ptr() ? shm.ptr()->fault_ctrl : FaultControlState{}, *latest_ptr);
     TelemetrySnapshot& latest = *latest_ptr;
     latest.monotonic_ns = platform::monotonic_now_ns();
 

@@ -4,6 +4,8 @@ param(
     [ValidateRange(0, 10000)]
     [int]$Targets = 6,
     [string]$Scenario = 'port_approach',
+    [ValidateSet('route', 'scripted', 'experimental')]
+    [string]$NavMode,
     [ValidateRange(0, 2147483647)]
     [int]$Duration = 0
 )
@@ -36,8 +38,9 @@ if (-not $priorNamespace) {
 }
 
 try {
+    $navArgs = if ($NavMode) { @('--nav-mode', $NavMode) } else { @() }
     & $supervisor --asset-root $root --viz-dir (Join-Path $root 'visualization') --http-port $Port `
-        --targets $Targets --scenario $Scenario --duration $Duration
+        --targets $Targets --scenario $Scenario --duration $Duration @navArgs
     $supervisorExit = $LASTEXITCODE
     if ($supervisorExit -ne 0) {
         Write-Warning "NEREUS RT supervisor exited with code $supervisorExit. Check the startup messages and archive checksum."
