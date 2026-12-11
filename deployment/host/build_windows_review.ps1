@@ -12,7 +12,7 @@ if (-not $OutputDirectory) { $OutputDirectory = Join-Path $root 'out\windows-rev
 $project = Get-Content -Raw -LiteralPath (Join-Path $root 'CMakeLists.txt')
 if ($project -notmatch 'project\(NEREUS_RT VERSION (\d+\.\d+\.\d+) ') { throw 'Cannot resolve the project version.' }
 $version = $Matches[1]
-$name = "NEREUS-RT-v$version-review-windows-x64"
+$name = "NEREUS-RT-v$version-helmfish-eco-review-windows-x64"
 $out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 $stage = Join-Path $out $name
 $zip = "$stage.zip"
@@ -51,7 +51,7 @@ foreach ($file in @('launch_demo.ps1', 'README.md')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $stage
 }
 foreach ($file in @('LICENSE', 'DISCLAIMER.md', 'THIRD_PARTY_NOTICES.md', 'KNOWN_LIMITATIONS.md', 'RELEASE_NOTES.md',
-                    'docs/NEREUS_RT_1.1.1_NEURAL_IPC.md')) {
+                    'docs/NEREUS_RT_1.1.1_NEURAL_IPC.md', 'docs/HELMFISH_ECO.md')) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination $stage
 }
 
@@ -63,6 +63,7 @@ Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName | ForEac
 $info = [ordered]@{
     version = $version
     status = 'unpublished review candidate'
+    flavor = 'helmfish-eco'
     commit = $commit
     dirty = $dirty
     platform = 'windows-x64'

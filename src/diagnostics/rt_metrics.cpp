@@ -2,8 +2,34 @@
 
 #include <algorithm>
 #include <cmath>
+#ifdef NEREUS_PLATFORM_WINDOWS
+#include <windows.h>
+#else
+#include <time.h>
+#endif
 
 namespace nereus_rt {
+
+uint64_t thread_cpu_cycles() {
+#ifdef NEREUS_PLATFORM_WINDOWS
+    ULONG64 cycles = 0;
+    if (QueryThreadCycleTime(GetCurrentThread(), &cycles)) return cycles + 1;
+#endif
+    return 0;
+}
+
+uint64_t thread_cpu_time_ns() {
+#ifdef NEREUS_PLATFORM_WINDOWS
+    FILETIME creation{}, exit{}, kernel{}, user{};
+    if (!GetThreadTimes(GetCurrentThread(), &creation, &exit, &kernel, &user)) return 0;
+    const auto ticks = [](FILETIME t) { return (uint64_t{t.dwHighDateTime} << 32) | t.dwLowDateTime; };
+    return (ticks(kernel) + ticks(user)) * 100 + 1;
+#else
+    timespec stamp{};
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &stamp) != 0) return 0;
+    return static_cast<uint64_t>(stamp.tv_sec) * 1'000'000'000 + static_cast<uint64_t>(stamp.tv_nsec) + 1;
+#endif
+}
 
 void LatencyHistogram::reset(double deadline_us) {
     deadline_us_ = deadline_us;

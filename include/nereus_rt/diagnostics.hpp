@@ -12,6 +12,11 @@
 
 namespace nereus_rt {
 
+// CPU charged to the calling thread. Zero indicates unavailable accounting.
+uint64_t thread_cpu_time_ns();
+// Windows exposes finer-grained cycle accounting. Other platforms return zero.
+uint64_t thread_cpu_cycles();
+
 class LatencyHistogram {
 public:
     static constexpr size_t kWindowSize = 4096;

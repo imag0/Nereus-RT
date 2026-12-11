@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace nereus_rt {
@@ -715,6 +716,32 @@ void MaritimeScenarioGenerator::spawn_traffic(uint32_t target_count, bool reset_
         traffic_.push_back(std::move(act));
         ++spawn_events_total_;
     }
+
+#ifdef NEREUS_RT_ECO_TEST_TRAFFIC
+    // Controlled low-risk performance fixture, available only in validation builds.
+    const char* clear_fixture = std::getenv("NEREUS_RT_TEST_ECO_CLEAR_TRAFFIC");
+    if (reset_existing && env_preset_ == EnvironmentPreset::OPEN_SEA && n <= 6 &&
+        clear_fixture && std::strcmp(clear_fixture, "1") == 0) {
+        for (size_t i = 0; i < traffic_.size(); ++i) {
+            auto& target = traffic_[i];
+            target.state = {3600.0 + 300.0 * i, 700.0 + 230.0 * i, 0.0, 6.0, 0.0, 0.0};
+            target.nominal_heading_rad = target.target_heading_rad = 0.0;
+            target.desired_speed_mps = 6.0;
+            target.rps_cmd = target_equilibrium_rps(target.mmg, 6.0);
+            target.behavior_policy = TargetBehaviorPolicy::STEADY_TRANSIT;
+            target.vessel_class = VesselClass::POWER_DRIVEN;
+            target.nav_status = VesselNavStatus::UNDERWAY_USING_ENGINE;
+            target.has_ais = 1;
+            target.ais_status_discrepancy = 0;
+            target.is_swarm = 0;
+            target.corridor_idx = -1;
+            target.zone_idx = -1;
+            target.turn_amplitude_rad = 0.0;
+            target.manoeuvre_at_s = 1e9;
+        }
+        return;
+    }
+#endif
 
     // Ensure non-trivial realistic tactical baseline encounters exist for small scenarios (N<=24) at t=0
     if (reset_existing && traffic_.size() >= 2 && env_preset_ != EnvironmentPreset::ANCHORAGE) {

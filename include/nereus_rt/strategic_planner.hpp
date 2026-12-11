@@ -76,6 +76,8 @@ public:
     void reset();
     void set_config(const StrategicPlannerConfig& cfg) { cfg_ = cfg; }
     const StrategicPlannerConfig& config() const { return cfg_; }
+    uint64_t batch_cpu_ns() const { return batch_cpu_ns_; }
+    uint64_t batch_cpu_cycles() const { return batch_cpu_cycles_; }
 
     static const char* state_name(AvoidanceState s);
     static const char* profile_name(SearchProfile p);
@@ -128,6 +130,8 @@ public:
     uint32_t switch_count() const { return switch_count_; }
 
 private:
+    uint64_t batch_cpu_ns_ = 0;
+    uint64_t batch_cpu_cycles_ = 0;
     struct ThreatTrack {
         bool valid = false;
         uint32_t vessel_id = 0;

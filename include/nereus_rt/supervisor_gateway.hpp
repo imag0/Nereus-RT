@@ -69,7 +69,7 @@ public:
     std::string build_state_json();
     std::string build_world_json();
     std::string build_recorder_json();
-    std::string handle_fault_post(const std::string& body);
+    std::string handle_fault_post(const std::string& body, int& status);
     std::string cfg_file;
 #ifdef NEREUS_PLATFORM_WINDOWS
     std::string weights_file;

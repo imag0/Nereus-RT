@@ -42,6 +42,7 @@ add_library(nereus_rt_core STATIC
     src/prediction/trajectory_engine.cpp
     src/navigation/route_planner.cpp
     src/navigation/strategic_planner.cpp
+    src/navigation/helmfish_eco.cpp
     src/navigation/vessel_controller.cpp
     src/colreg/colreg_engine.cpp
     src/collision/risk_engine.cpp
@@ -132,6 +133,7 @@ if(NEREUS_RT_BUILD_BENCHMARKS)
 endif()
 
 if(NEREUS_RT_BUILD_VALIDATION)
+    target_compile_definitions(nereus_rt_core PRIVATE NEREUS_RT_ECO_TEST_TRAFFIC=1)
     add_executable(nereus_validation_numerical validation/numerical.cpp)
     target_link_libraries(nereus_validation_numerical PRIVATE nereus_rt_core)
     add_executable(nereus_validation_replay validation/replay.cpp)
@@ -157,6 +159,10 @@ if(NEREUS_RT_BUILD_TESTS)
     add_executable(nereus_rt_unit_tests tests/unit/test_core_math.cpp)
     target_link_libraries(nereus_rt_unit_tests PRIVATE nereus_rt_platform nereus_rt_core ${NEREUS_PLATFORM_LIBS})
     add_test(NAME unit_core_math COMMAND nereus_rt_unit_tests)
+
+    add_executable(nereus_rt_helmfish_eco_tests tests/colreg/test_helmfish_eco.cpp)
+    target_link_libraries(nereus_rt_helmfish_eco_tests PRIVATE nereus_rt_core)
+    add_test(NAME helmfish_eco COMMAND nereus_rt_helmfish_eco_tests)
 
     add_executable(nereus_rt_colreg_tests tests/colreg/test_colreg_suite.cpp)
     target_link_libraries(nereus_rt_colreg_tests PRIVATE nereus_rt_platform nereus_rt_core ${NEREUS_PLATFORM_LIBS})

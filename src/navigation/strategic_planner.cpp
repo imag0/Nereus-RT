@@ -1,4 +1,5 @@
 #include "nereus_rt/strategic_planner.hpp"
+#include "nereus_rt/diagnostics.hpp"
 #include "nereus_rt/dynamics.hpp"
 
 #include <algorithm>
@@ -414,8 +415,8 @@ struct StrategicNavigator::PersistentWorkerPool {
     uint32_t size() const { return n_threads_; }
 
     template <typename Fn>
-    void parallel_for(size_t count, Fn&& fn) {
-        if (count == 0) return;
+    std::pair<uint64_t, uint64_t> parallel_for(size_t count, Fn&& fn) {
+        if (count == 0) return {};
         {
             std::lock_guard<std::mutex> lk(mu_);
             total_ = count;
@@ -424,11 +425,14 @@ struct StrategicNavigator::PersistentWorkerPool {
                 (*static_cast<Fn*>(p))(i0, i1);
             };
             pending_ = n_threads_;
+            batch_cpu_ns_ = 0;
+            batch_cpu_cycles_ = 0;
             ++gen_;
         }
         cv_start_.notify_all();
         std::unique_lock<std::mutex> lk(mu_);
         cv_done_.wait(lk, [this]() { return pending_ == 0; });
+        return {batch_cpu_ns_, batch_cpu_cycles_};
     }
 
 private:
@@ -445,13 +449,21 @@ private:
             lk.unlock();
             size_t i0 = (tot * tid) / n_threads_;
             size_t i1 = (tot * (tid + 1)) / n_threads_;
+            const uint64_t start_cpu = thread_cpu_time_ns();
+            const uint64_t start_cycles = thread_cpu_cycles();
             if (i1 > i0) fn(ctx, i0, i1);
+            const uint64_t end_cycles = thread_cpu_cycles();
+            const uint64_t end_cpu = thread_cpu_time_ns();
             lk.lock();
+            if (start_cpu && end_cpu >= start_cpu) batch_cpu_ns_ += end_cpu - start_cpu;
+            if (start_cycles && end_cycles >= start_cycles) batch_cpu_cycles_ += end_cycles - start_cycles;
             if (--pending_ == 0) cv_done_.notify_one();
         }
     }
 
     uint32_t n_threads_ = 1;
+    uint64_t batch_cpu_ns_ = 0;
+    uint64_t batch_cpu_cycles_ = 0;
     std::vector<std::thread> workers_;
     std::mutex mu_;
     std::condition_variable cv_start_;
@@ -497,6 +509,7 @@ const char* StrategicNavigator::profile_name(SearchProfile p) {
         case SearchProfile::DEEP: return "DEEP";
         case SearchProfile::EMERGENCY: return "EMERGENCY";
         case SearchProfile::SWARM_SURVIVAL: return "SWARM_SURVIVAL";
+        case SearchProfile::ECO: return "ECO";
     }
     return "NORMAL";
 }
@@ -1397,7 +1410,7 @@ SearchProfile StrategicNavigator::resolve_search_profile(
     bool urgent_emergency,
     size_t nearby_threats
 ) const {
-    if (override_prof != SearchProfile::AUTO) return override_prof;
+    if (override_prof != SearchProfile::AUTO && override_prof != SearchProfile::ECO) return override_prof;
     if (swarm_active) return SearchProfile::SWARM_SURVIVAL;
     if (urgent_emergency) return SearchProfile::EMERGENCY;
     if (nearby_threats >= 10) return SearchProfile::DEEP;
@@ -1536,7 +1549,7 @@ void StrategicNavigator::evaluate_candidate_batch(
             if (!worker_pool_ || worker_pool_->size() != use_nt) {
                 worker_pool_ = std::make_unique<PersistentWorkerPool>(use_nt);
             }
-            worker_pool_->parallel_for(nb, [&](size_t i0, size_t i1) {
+            const auto [cpu_ns, cpu_cycles] = worker_pool_->parallel_for(nb, [&](size_t i0, size_t i1) {
                 for (size_t i = i0; i < i1; ++i) {
                     double surv = 0.0;
                     batch[i].report = evaluate_sequence_internal(
@@ -1546,6 +1559,8 @@ void StrategicNavigator::evaluate_candidate_batch(
                     batch[i].survival_t_s = surv;
                 }
             });
+            batch_cpu_ns_ += cpu_ns;
+            batch_cpu_cycles_ += cpu_cycles;
             return;
         }
     }
@@ -1583,6 +1598,8 @@ CandidateManoeuvrePlan StrategicNavigator::evaluate(
     size_t hazard_zone_count,
     const VoyagePlan* voyage_plan
 ) {
+    batch_cpu_ns_ = 0;
+    batch_cpu_cycles_ = 0;
     auto t_start = cfg_.budget_clock();
     CandidateManoeuvrePlan plan;
     plan.tick_seq = tick_seq;

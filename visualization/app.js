@@ -241,7 +241,7 @@ function ingestSnapshot(raw) {
   }
   const selHp = document.getElementById('selHelmfishProfile');
   if (selHp && document.activeElement !== selHp && raw.fault_controls?.helmfish_profile) {
-    const hMap = { AUTO: 'auto', NORMAL: 'normal', DEEP: 'deep', EMERGENCY: 'emergency', SWARM_SURVIVAL: 'swarm' };
+    const hMap = { AUTO: 'auto', ECO: 'eco', NORMAL: 'normal', DEEP: 'deep', EMERGENCY: 'emergency', SWARM_SURVIVAL: 'swarm' };
     const hv = hMap[raw.fault_controls.helmfish_profile] || 'auto';
     if (selHp.value !== hv) selHp.value = hv;
   }
@@ -1592,7 +1592,8 @@ function updateDomPanels(state) {
     stPill.textContent = exp?.emergency_action_active ? 'EMERG_RISK' : (exp?.infeasible ? 'UNRESOLVED' : stName);
     stPill.className = 's-badge ' + (exp?.infeasible ? 'crit' : ((stName === 'COMMIT' || stName === 'EXECUTE' || stName === 'VERIFY' || stName === 'PLAN') ? 'warn' : 'ok'));
   }
-  const profStr = exp?.search_profile || 'NORMAL';
+  const hw = state.helmfish;
+  const profStr = hw?.effective_profile ?? (exp?.enabled ? (exp.snapshot_valid ? exp.search_profile : 'WAITING') : 'DISABLED');
   setText('hfProfileBadge', `HELMFISH · ${profStr}`);
   const ageStr = exp?.incumbent_age_s > 0 ? ` (${Math.round(exp.incumbent_age_s)}s)` : '';
   setText('stratPlanMeta', `P#${exp?.plan_generation ?? exp?.plan_id ?? 0}${ageStr} | R${exp?.replan_count ?? 0} S${exp?.plan_switch_count ?? 0}${exp?.corridor_exceeded ? ' · CORR!' : ''}`);
@@ -1610,6 +1611,17 @@ function updateDomPanels(state) {
 
   // Right Engineering HELMFISH panel
   setText('hfEngProfBadge', profStr);
+  setText('hfEngRequest', hw?.requested_profile ?? '--');
+  setText('hfEngEcoState', hw?.enabled ? (hw.eco_active ? 'Enabled · Active' : hw.eco_eligible ? 'Enabled · Eligible' : 'Enabled · Inactive') : 'Disabled');
+  setText('hfEngEcoReason', hw ? `${hw.reason} / ${hw.last_transition}` : '--');
+  setText('hfEngEcoSearches', `${hw?.searches_executed ?? 0} / ${hw?.searches_avoided ?? 0}`);
+  setText('hfEngEcoReuse', `${hw?.plan_reuses ?? 0} / ${hw?.plan_invalidations ?? 0} / ${hw?.safety_overrides ?? 0}`);
+  setText('hfEngEcoWall', hw?.searches_executed ? `${fmtUs(hw.last_execution_us)} / ${fmtUs(hw.p95_execution_us)}` : '--');
+  setText('hfEngEcoCpu', hw?.planner_cpu_ms != null
+    ? `${hw.planner_cpu_ms.toFixed(1)} ms / ${hw.eco_gate_cpu_ms != null ? hw.eco_gate_cpu_ms.toFixed(1) + ' ms' : '--'}` : '--');
+  setText('hfEngEcoDelta', hw?.sampled_cpu_delta_cycles != null
+    ? `${Math.round(hw.sampled_cpu_delta_cycles).toLocaleString()} cycles per sampled check`
+    : (hw?.sampled_cpu_delta_us != null ? `${Math.round(hw.sampled_cpu_delta_us)} µs per sampled check` : '--'));
   setText('hfEngTerm', `${exp?.termination_reason || 'NO_ACTION_SAFE'}${exp?.search_budget_exhausted ? ' (BUDGET)' : ''}`);
   setText('hfEngDepthBeam', `${exp?.completed_depth ?? 1}/${exp?.requested_depth ?? 3} · L${exp?.refinement_level ?? 0} · B${exp?.beam_width_used ?? 10}`);
   setText('hfEngCands', `${exp?.candidates_generated ?? 0} / ${exp?.candidates_rejected ?? 0} (${exp?.completed_rollouts ?? 0} roll)`);

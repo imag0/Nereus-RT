@@ -382,6 +382,7 @@ int main(int argc, char** argv) {
             bundle_ptr->visibility = snap.visibility;
             bundle_ptr->waterway = snap.waterway;
             bundle_ptr->route_progress = snap.route_progress;
+            bundle_ptr->current_en = snap.current_en;
             bundle_ptr->own_truth = snap.own_truth;
             bundle_ptr->control_leg = snap.control_leg;
             bundle_ptr->continuity_rmse_m = cont_rmse;

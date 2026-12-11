@@ -364,7 +364,8 @@ enum class SearchProfile : uint8_t {
     NORMAL = 1,
     DEEP = 2,
     EMERGENCY = 3,
-    SWARM_SURVIVAL = 4
+    SWARM_SURVIVAL = 4,
+    ECO = 5
 };
 
 enum class SearchTerminationReason : uint8_t {
@@ -740,6 +741,7 @@ struct FaultControlState {
     uint32_t target_vessel_count = 6;
     uint32_t reset_epoch = 1;
     uint32_t route_edit_seq = 1;
+    uint32_t helmfish_control_seq = 0;
     uint64_t world_seed = 20261215ULL;
     char scenario_name[32]{"port_approach"};
 };

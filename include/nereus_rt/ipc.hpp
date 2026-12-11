@@ -7,6 +7,7 @@
 
 #include "nereus_rt/inference.hpp"
 #include "nereus_rt/types.hpp"
+#include "nereus_rt/helmfish_eco.hpp"
 #ifdef NEREUS_PLATFORM_WINDOWS
 #include "nereus_rt/neural_status.hpp"
 #endif
@@ -19,9 +20,9 @@ namespace nereus_rt::ipc {
 inline constexpr uint32_t kWireMagic = 0x4E525431u;  // "NRT1"
 inline constexpr uint32_t kShmMagic = 0x4E525348u;   // "NRSH"
 #ifdef NEREUS_PLATFORM_WINDOWS
-inline constexpr uint32_t kShmVersion = 8;
+inline constexpr uint32_t kShmVersion = 9;
 #else
-inline constexpr uint32_t kShmVersion = 7;
+inline constexpr uint32_t kShmVersion = 8;
 #endif
 
 enum class MsgType : uint16_t {
@@ -110,6 +111,7 @@ struct PredictionBundle {
     VisibilityRegime visibility = VisibilityRegime::IN_SIGHT;
     WaterwayType waterway = WaterwayType::OPEN_SEA;
     RouteProgress route_progress{};
+    Vec2 current_en{};
     Vec2 raw_gnss_pos{};
     State6 own_truth{};
     uint8_t control_leg = 0;
@@ -220,6 +222,7 @@ struct SharedTelemetryState {
     CandidateManoeuvrePlan latest_avoidance_plan;
     HeartbeatPayload heartbeats[6];
     ResourceStatusSlot resource_status;
+    AtomicStatusSlot<HelmfishWorkStatus> helmfish_work;
 #ifdef NEREUS_PLATFORM_WINDOWS
     // Independent publishers (supervisor, neural worker, predictor) never share a slot.
     uint64_t neural_process = 0;

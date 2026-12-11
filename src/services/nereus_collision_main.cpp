@@ -26,6 +26,8 @@ struct StrategicJobInput {
     bool swarm_active = false;
     SearchProfile profile_override = SearchProfile::AUTO;
     uint32_t reset_epoch = 1;
+    uint64_t generation = 0;
+    EcoObservation observation;
     uint64_t tick_seq = 0;
     double sim_time_s = 0.0;
     VisibilityRegime visibility = VisibilityRegime::IN_SIGHT;
@@ -73,17 +75,27 @@ int main() {
     auto job_in_ptr = std::make_unique<StrategicJobInput>();
     auto job_work_ptr = std::make_unique<StrategicJobInput>();
     auto plan_out_ptr = std::make_unique<CandidateManoeuvrePlan>();
+    auto work_latency = std::make_unique<LatencyHistogram>();
+    HelmfishEcoGate eco;
+    HelmfishWorkStatus work;
+    EcoObservation certificate;
     std::mutex strat_mu;
     std::condition_variable strat_cv;
     uint32_t worker_epoch = 1;
     uint32_t latest_epoch_live = 1;
     double latest_sim_time_live = 0.0;
     bool latest_exp_enabled_live = false;
+    uint64_t planning_generation = 1;
+    uint32_t latest_control_seq = 0;
+    uint32_t latest_route_seq = 0;
+    uint32_t latest_route_version = 0;
+    SearchProfile latest_profile = SearchProfile::AUTO;
     uint64_t last_strat_run_ns = 0;
     std::string cached_world_scen;
     uint64_t cached_world_seed = 0;
 
     std::thread strategic_thread([&]() {
+        bool reset_after_rejection = false;
         while (!g_stop.load()) {
             {
                 std::unique_lock<std::mutex> lk(strat_mu);
@@ -95,14 +107,17 @@ int main() {
                 *job_work_ptr = *job_in_ptr;
                 job_in_ptr->dirty = false;
             }
-            if (job_work_ptr->reset_epoch != worker_epoch) {
+            if (job_work_ptr->reset_epoch != worker_epoch || reset_after_rejection) {
                 worker_epoch = job_work_ptr->reset_epoch;
                 exp_planner_ptr->reset();
             }
+            const uint64_t begin_ns = platform::monotonic_now_ns();
+            const uint64_t begin_cpu = job_work_ptr->exp_enabled ? thread_cpu_time_ns() : 0;
+            const uint64_t begin_cycles = job_work_ptr->exp_enabled ? thread_cpu_cycles() : 0;
             CandidateManoeuvrePlan res = exp_planner_ptr->evaluate_plan(
                 job_work_ptr->sim_time_s,
                 job_work_ptr->tick_seq,
-                platform::monotonic_now_ns(),
+                begin_ns,
                 job_work_ptr->reset_epoch,
                 job_work_ptr->exp_enabled,
                 job_work_ptr->visibility,
@@ -119,16 +134,47 @@ int main() {
                 job_work_ptr->zones_cache.size(),
                 (job_work_ptr->voyage_plan.waypoint_count >= 2) ? &job_work_ptr->voyage_plan : nullptr
             );
+            const uint64_t end_cycles = begin_cycles ? thread_cpu_cycles() : 0;
+            const uint64_t end_cpu = begin_cpu ? thread_cpu_time_ns() : 0;
+            const uint64_t end_ns = platform::monotonic_now_ns();
             {
                 std::lock_guard<std::mutex> lk(strat_mu);
-                // Atomic revalidation before commitment: reject stale results across scenario resets or mode disablement
-                if (res.reset_epoch == latest_epoch_live &&
-                    res.experimental_enabled == (latest_exp_enabled_live ? 1 : 0) &&
-                    std::abs(latest_sim_time_live - res.source_sim_time_s) <= 3.5) {
+                if (job_work_ptr->exp_enabled) {
+                    ++work.searches_executed;
+                    work.last_wall_us = static_cast<double>(end_ns - begin_ns) / 1000.0;
+                    work_latency->record_us(work.last_wall_us);
+                    work.wall_p95_us = work_latency->compute_stats(450000.0, 10).p95_us;
+                    const bool certified = job_work_ptr->observation.reason == EcoReason::VERIFIED_HOLD &&
+                        eco_verified_hold(res);
+                    if (begin_cpu && end_cpu >= begin_cpu) {
+                        const uint64_t cpu = end_cpu - begin_cpu + exp_planner_ptr->strategic().batch_cpu_ns();
+                        work.planner_cpu_ns += cpu;
+                        ++work.planner_cpu_samples;
+                        if (certified) {
+                            work.verified_monitor_cpu_ns += cpu;
+                            ++work.verified_monitor_samples;
+                        }
+                    }
+                    if (begin_cycles && end_cycles >= begin_cycles) {
+                        const auto cycles = end_cycles - begin_cycles + exp_planner_ptr->strategic().batch_cpu_cycles();
+                        work.planner_cpu_cycles += cycles;
+                        if (certified) {
+                            work.verified_monitor_cycles += cycles;
+                            ++work.verified_monitor_cycle_samples;
+                        }
+                    }
+                }
+                // Recheck the generation, mode and age before committing a result.
+                reset_after_rejection = job_work_ptr->generation != planning_generation ||
+                    res.reset_epoch != latest_epoch_live ||
+                    res.experimental_enabled != (latest_exp_enabled_live ? 1 : 0) ||
+                    std::abs(latest_sim_time_live - res.source_sim_time_s) > 3.5;
+                if (!reset_after_rejection) {
                     res.snapshot_valid = 1;
                     *plan_out_ptr = res;
+                    certificate = job_work_ptr->observation;
                 } else {
-                    res.snapshot_valid = 0;
+                    ++work.stale_results;
                 }
             }
         }
@@ -173,8 +219,12 @@ int main() {
                 std::lock_guard<std::mutex> lk(strat_mu);
                 latest_epoch_live = active_epoch;
                 latest_exp_enabled_live = false;
+                if (certificate.now_ns && eco_verified_hold(*plan_out_ptr)) ++work.plan_invalidations;
                 *plan_out_ptr = empty_plan;
                 job_in_ptr->dirty = false;
+                certificate = {};
+                eco.reset();
+                ++planning_generation;
             }
 
             if ((read_ok && (pred.own_est.initialized || !retracted)) || expired) {
@@ -209,37 +259,106 @@ int main() {
                 bundle_ptr->risk_oscillation_count = risk_engine.risk_oscillation_count();
                 bundle_ptr->encounter_oscillation_count = risk_engine.colreg().oscillation_count();
 
-                bool exp_enabled = fresh && fc.nav_mode == NavOperatingMode::EXPERIMENTAL_AVOIDANCE;
+                const bool exp_enabled = fresh && fc.nav_mode == NavOperatingMode::EXPERIMENTAL_AVOIDANCE;
                 // Dispatch strategic search cleanly at ~2 Hz (or immediately on mode toggle / epoch change)
                 uint64_t now_ns = platform::monotonic_now_ns();
                 CandidateManoeuvrePlan latest_plan{};
-                bool mode_or_epoch_changed = false;
+                HelmfishWorkStatus work_snapshot;
+                const bool eco_requested = fc.helmfish_profile == SearchProfile::ECO;
+                const uint64_t gate_cpu_begin = eco_requested && exp_enabled ? thread_cpu_time_ns() : 0;
+                const uint64_t gate_cycles_begin = eco_requested && exp_enabled ? thread_cpu_cycles() : 0;
+                EcoObservation observation;
+                if (eco_requested && exp_enabled)
+                    observation = observe_eco_inputs(pred, *bundle_ptr, fc, now_ns);
                 {
                     std::lock_guard<std::mutex> lk(strat_mu);
+                    const bool route_changed = latest_route_seq != fc.route_edit_seq ||
+                        latest_route_version != pred.route_progress.route_version;
+                    const bool mode_changed = latest_exp_enabled_live != exp_enabled;
+                    const bool context_changed = mode_changed || route_changed ||
+                        latest_control_seq != fc.helmfish_control_seq || latest_profile != fc.helmfish_profile;
                     latest_epoch_live = active_epoch;
                     latest_sim_time_live = pred.sim_time_s;
                     latest_exp_enabled_live = exp_enabled;
-                    latest_plan = *plan_out_ptr;
-                    if (!fresh) {
-                        latest_plan = empty_plan;
-                        *plan_out_ptr = empty_plan;
+                    latest_control_seq = fc.helmfish_control_seq;
+                    latest_profile = fc.helmfish_profile;
+                    latest_route_seq = fc.route_edit_seq;
+                    latest_route_version = pred.route_progress.route_version;
+                    if (context_changed || !fresh) {
+                        const bool invalidate_hold = certificate.now_ns && eco_verified_hold(*plan_out_ptr);
+                        if (invalidate_hold) ++work.plan_invalidations;
+                        if (work.active && eco_requested && (route_changed || !fresh)) {
+                            ++work.safety_overrides;
+                            work.last_transition = fresh ? EcoReason::ROUTE_CHANGED : EcoReason::INVALID_INPUT;
+                            work.active = 0;
+                        }
+                        ++planning_generation;
+                        // A selector change alone leaves a verified active manoeuvre in
+                        // control while the replacement search runs.
+                        if (route_changed || mode_changed || !fresh || invalidate_hold) {
+                            *plan_out_ptr = empty_plan;
+                            plan_out_ptr->snapshot_valid = 0;
+                        }
                         job_in_ptr->dirty = false;
-                    } else if (!exp_enabled && latest_plan.avoidance_state != AvoidanceState::MONITOR) {
-                        latest_plan.manoeuvre_active = 0;
-                        latest_plan.returning_to_route = 0;
-                        latest_plan.emergency_action_active = 0;
-                        latest_plan.avoidance_state = AvoidanceState::MONITOR;
+                        certificate = {};
+                        eco.reset();
                     }
-                    mode_or_epoch_changed =
-                        (plan_out_ptr->experimental_enabled != (exp_enabled ? 1 : 0)) ||
-                        (plan_out_ptr->reset_epoch != pred.reset_epoch);
-                    bool trigger_strat = (now_ns - last_strat_run_ns >= 450000000ULL) || mode_or_epoch_changed;
-                    if (fresh && trigger_strat && !job_in_ptr->dirty) {
+                    HelmfishEcoGate::Decision decision;
+                    if (eco_requested && exp_enabled) decision = eco.check(observation, certificate, *plan_out_ptr);
+                    else if (exp_enabled) decision.reason = EcoReason::PROFILE_AUTO;
+                    if (decision.invalidate) {
+                        ++work.plan_invalidations;
+                        ++planning_generation;
+                        *plan_out_ptr = empty_plan;
+                        plan_out_ptr->snapshot_valid = 0;
+                        certificate = {};
+                        job_in_ptr->dirty = false;
+                    }
+                    if (decision.safety_override) ++work.safety_overrides;
+                    if (work.active != static_cast<uint64_t>(decision.reuse))
+                        work.last_transition = decision.reason;
+                    work.enabled = exp_enabled;
+                    work.eligible = decision.eligible;
+                    work.active = decision.reuse;
+                    work.reason = decision.reason;
+                    work.monotonic_ns = now_ns;
+                    work.reset_epoch = active_epoch;
+                    work.control_seq = fc.helmfish_control_seq;
+                    const uint64_t gate_cycles_end = gate_cycles_begin ? thread_cpu_cycles() : 0;
+                    const uint64_t gate_cpu_end = gate_cpu_begin ? thread_cpu_time_ns() : 0;
+                    if (gate_cpu_begin && gate_cpu_end >= gate_cpu_begin) {
+                        const uint64_t cost = gate_cpu_end - gate_cpu_begin;
+                        work.gate_cpu_ns += cost;
+                        ++work.gate_cpu_samples;
+                        if (decision.reuse) {
+                            work.reuse_gate_cpu_ns += cost;
+                            ++work.reuse_gate_samples;
+                        }
+                    }
+                    if (gate_cycles_begin && gate_cycles_end >= gate_cycles_begin) {
+                        const auto cycles = gate_cycles_end - gate_cycles_begin;
+                        work.gate_cpu_cycles += cycles;
+                        if (decision.reuse) {
+                            work.reuse_gate_cycles += cycles;
+                            ++work.reuse_gate_cycle_samples;
+                        }
+                    }
+                    const bool cadence_due = now_ns - last_strat_run_ns >= 450000000ULL;
+                    const bool trigger_strat = cadence_due || context_changed || decision.refresh_now;
+                    if (decision.reuse) {
+                        ++work.plan_reuses;
+                        if (cadence_due) {
+                            ++work.searches_avoided;
+                            last_strat_run_ns = now_ns;
+                        }
+                    } else if (fresh && trigger_strat && !job_in_ptr->dirty) {
                         last_strat_run_ns = now_ns;
                         job_in_ptr->exp_enabled = exp_enabled;
                         job_in_ptr->swarm_active = (fc.swarm_enabled != 0 && fc.swarm_ratio_pct > 0);
-                        job_in_ptr->profile_override = fc.helmfish_profile;
+                        job_in_ptr->profile_override = eco_requested ? SearchProfile::AUTO : fc.helmfish_profile;
                         job_in_ptr->reset_epoch = pred.reset_epoch;
+                        job_in_ptr->generation = planning_generation;
+                        job_in_ptr->observation = observation;
                         job_in_ptr->tick_seq = pred.tick_seq;
                         job_in_ptr->sim_time_s = pred.sim_time_s;
                         job_in_ptr->visibility = pred.visibility;
@@ -265,10 +384,13 @@ int main() {
                         job_in_ptr->dirty = true;
                         strat_cv.notify_one();
                     }
+                    latest_plan = *plan_out_ptr;
+                    work_snapshot = work;
                 }
                 latest_plan.experimental_enabled = exp_enabled ? 1 : 0;
 
                 ipc::publish_snapshot(shm.ptr()->avoid_seq, shm.ptr()->latest_avoidance_plan, latest_plan);
+                shm.ptr()->helmfish_work.publish(work_snapshot);
 
                 double us = static_cast<double>(platform::monotonic_now_ns() - t0) / 1000.0;
                 hist.record_us(us);

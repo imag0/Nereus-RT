@@ -16,6 +16,9 @@ case "$mode" in
         : >"$out/status.csv"
         uname -srm >"$out/environment.txt"
         run unit bin/nereus_rt_unit_tests
+        if [ -x bin/nereus_rt_helmfish_eco_tests ]; then
+            run helmfish_eco bin/nereus_rt_helmfish_eco_tests
+        fi
         run navigation bin/nereus_rt_colreg_tests
         run navigation_deterministic bin/nereus_rt_colreg_tests --phase6-deterministic
         run open_parity bin/nereus_rt_parity_tests . --open

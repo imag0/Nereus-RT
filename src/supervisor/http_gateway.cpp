@@ -384,9 +384,7 @@ std::string SupervisorContext::build_state_json() {
     root["simulated_vessel_count"] = json::Value(sim_cnt);
     root["tracked_vessel_count"] = json::Value(trk_cnt);
     root["collision_evaluated_count"] = json::Value(rsk.target_count);
-#ifdef NEREUS_PLATFORM_WINDOWS
     root["collision_prediction_seq"] = json::Value(rsk.prediction_seq);
-#endif
     root["mmg_active_count"] = json::Value(mmg_cnt);
     root["neural_active_count"] = json::Value(pred.neural_active_count);
     root["swarm_active_count"] = json::Value(swm_cnt);
@@ -632,6 +630,48 @@ std::string SupervisorContext::build_state_json() {
     }
     exp_obj["trajectory"] = json::Value(std::move(cand_pts));
     root["experimental_plan"] = json::Value(std::move(exp_obj));
+    HelmfishWorkStatus hw;
+    const bool work_fresh = s->helmfish_work.read(hw) && live_timestamp_is_fresh(hw.monotonic_ns, now_ns) &&
+        hw.reset_epoch == fc.reset_epoch && hw.control_seq == fc.helmfish_control_seq;
+    const bool strategic_requested = fc.nav_mode == NavOperatingMode::EXPERIMENTAL_AVOIDANCE;
+    const bool strategic_enabled = strategic_requested && work_fresh && !stale && hw.enabled;
+    const bool eco_active = strategic_enabled && fc.helmfish_profile == SearchProfile::ECO &&
+        avoid_buf.snapshot_valid && hw.active;
+    json::Object helmfish;
+    helmfish["requested_profile"] = json::Value(StrategicNavigator::profile_name(fc.helmfish_profile));
+    helmfish["effective_profile"] = json::Value(!strategic_requested ? "DISABLED"
+        : (!strategic_enabled || !avoid_buf.snapshot_valid ? "WAITING"
+        : (eco_active ? "ECO" : StrategicNavigator::profile_name(avoid_buf.search_profile))));
+    helmfish["enabled"] = json::Value(strategic_enabled);
+    helmfish["eco_eligible"] = json::Value(strategic_enabled && fc.helmfish_profile == SearchProfile::ECO && hw.eligible);
+    helmfish["eco_active"] = json::Value(eco_active);
+    helmfish["reason"] = json::Value(eco_reason_name(!strategic_requested ? EcoReason::DISABLED
+        : (!strategic_enabled ? EcoReason::INVALID_INPUT : hw.reason)));
+    helmfish["last_transition"] = json::Value(eco_reason_name(hw.last_transition));
+    helmfish["searches_executed"] = json::Value(hw.searches_executed);
+    helmfish["searches_avoided"] = json::Value(hw.searches_avoided);
+    helmfish["plan_reuses"] = json::Value(hw.plan_reuses);
+    helmfish["plan_invalidations"] = json::Value(hw.plan_invalidations);
+    helmfish["safety_overrides"] = json::Value(hw.safety_overrides);
+    helmfish["discarded_results"] = json::Value(hw.stale_results);
+    helmfish["last_execution_us"] = json::Value(hw.last_wall_us);
+    helmfish["p95_execution_us"] = json::Value(hw.wall_p95_us);
+    helmfish["planner_cpu_ms"] = hw.planner_cpu_samples
+        ? json::Value(static_cast<double>(hw.planner_cpu_ns) / 1e6) : json::Value{};
+    helmfish["eco_gate_cpu_ms"] = hw.gate_cpu_samples
+        ? json::Value(static_cast<double>(hw.gate_cpu_ns) / 1e6) : json::Value{};
+    helmfish["planner_cpu_cycles"] = json::Value(hw.planner_cpu_cycles);
+    helmfish["eco_gate_cpu_cycles"] = json::Value(hw.gate_cpu_cycles);
+    // Sampled CPU cost difference between a verified monitor call and a cached check.
+    helmfish["sampled_cpu_delta_us"] = hw.verified_monitor_samples && hw.reuse_gate_samples && hw.verified_monitor_cpu_ns
+        ? json::Value((static_cast<double>(hw.verified_monitor_cpu_ns) / hw.verified_monitor_samples -
+                       static_cast<double>(hw.reuse_gate_cpu_ns) / hw.reuse_gate_samples) / 1e3)
+        : json::Value{};
+    helmfish["sampled_cpu_delta_cycles"] = hw.verified_monitor_cycle_samples && hw.reuse_gate_cycle_samples
+        ? json::Value(static_cast<double>(hw.verified_monitor_cycles) / hw.verified_monitor_cycle_samples -
+                      static_cast<double>(hw.reuse_gate_cycles) / hw.reuse_gate_cycle_samples)
+        : json::Value{};
+    root["helmfish"] = json::Value(std::move(helmfish));
 
     // Ownship estimated state & validity
     auto v_en = body_to_earth_vel({est.state9[3], est.state9[4]}, est.state9[2]);
@@ -1187,7 +1227,7 @@ std::string SupervisorContext::build_recorder_json() {
     return out;
 }
 
-std::string SupervisorContext::handle_fault_post(const std::string& body) {
+std::string SupervisorContext::handle_fault_post(const std::string& body, int& status) {
     try {
         auto j = json::parse(body);
         std::string action = j.get("action").as_string();
@@ -1208,10 +1248,12 @@ std::string SupervisorContext::handle_fault_post(const std::string& body) {
                 else if (action == "adaptive_scheduling") fc.adaptive_scheduling_enabled = j.get("enabled").as_bool() ? 1 : 0;
                 else if (action == "restricted_visibility") fc.restricted_visibility_active = j.get("enabled").as_bool() ? 1 : 0;
                 else if (action == "nav_mode") {
+                    const auto previous = fc.nav_mode;
                     std::string nm = j.get("mode").is_string() ? j.get("mode").as_string() : "route";
                     if (nm == "scripted" || nm == "SCRIPTED_ENCOUNTER") fc.nav_mode = NavOperatingMode::SCRIPTED_ENCOUNTER;
                     else if (nm == "experimental" || nm == "EXPERIMENTAL_AVOIDANCE") fc.nav_mode = NavOperatingMode::EXPERIMENTAL_AVOIDANCE;
                     else fc.nav_mode = NavOperatingMode::ROUTE_FOLLOWING;
+                    if (previous != fc.nav_mode) ++fc.helmfish_control_seq;
                     detail = " -> " + nm;
                 } else if (action == "traffic_behavior") {
                     std::string tb = j.get("behavior").is_string() ? j.get("behavior").as_string() : "independent";
@@ -1294,12 +1336,20 @@ std::string SupervisorContext::handle_fault_post(const std::string& body) {
                     fc.sim_speed_multiplier = clamp_val(sp, 0.0, 10.0);
                     detail = " -> " + std::to_string(fc.sim_speed_multiplier) + "x";
                 } else if (action == "helmfish_profile") {
-                    std::string hp = j.get("profile").is_string() ? j.get("profile").as_string() : "auto";
-                    if (hp == "normal" || hp == "NORMAL") fc.helmfish_profile = SearchProfile::NORMAL;
-                    else if (hp == "deep" || hp == "DEEP") fc.helmfish_profile = SearchProfile::DEEP;
-                    else if (hp == "emergency" || hp == "EMERGENCY") fc.helmfish_profile = SearchProfile::EMERGENCY;
-                    else if (hp == "swarm" || hp == "SWARM_SURVIVAL") fc.helmfish_profile = SearchProfile::SWARM_SURVIVAL;
-                    else fc.helmfish_profile = SearchProfile::AUTO;
+                    const auto& hp = j.get("profile").as_string();
+                    SearchProfile requested;
+                    if (hp == "auto" || hp == "AUTO") requested = SearchProfile::AUTO;
+                    else if (hp == "eco" || hp == "ECO") requested = SearchProfile::ECO;
+                    else if (hp == "normal" || hp == "NORMAL") requested = SearchProfile::NORMAL;
+                    else if (hp == "deep" || hp == "DEEP") requested = SearchProfile::DEEP;
+                    else if (hp == "emergency" || hp == "EMERGENCY") requested = SearchProfile::EMERGENCY;
+                    else if (hp == "swarm" || hp == "SWARM_SURVIVAL") requested = SearchProfile::SWARM_SURVIVAL;
+                    else {
+                        status = 400;
+                        return "{\"ok\":false,\"error\":\"invalid_helmfish_profile\"}";
+                    }
+                    if (requested != fc.helmfish_profile) ++fc.helmfish_control_seq;
+                    fc.helmfish_profile = requested;
                     detail = " -> " + std::string(StrategicNavigator::profile_name(fc.helmfish_profile));
                 } else if (action == "set_scenario") {
                     std::string sc = j.get("scenario").as_string();
@@ -1514,7 +1564,9 @@ bool run_http_gateway_thread(SupervisorContext* ctx, uint16_t port) {
                     send_http_response(cl, 200, "OK", "application/json", ctx->build_recorder_json());
                 } else if (method == "POST" && (path == "/api/fault" || path == "/api/route")) {
                     std::string body = (hdr_end != std::string::npos) ? req.substr(hdr_end + 4) : "{}";
-                    send_http_response(cl, 200, "OK", "application/json", ctx->handle_fault_post(body));
+                    int status = 200;
+                    const auto reply = ctx->handle_fault_post(body, status);
+                    send_http_response(cl, status, status == 200 ? "OK" : "Bad Request", "application/json", reply);
                 } else {
                     if (path == "/" || path.empty()) path = "/index.html";
                     if (path.find("..") != std::string::npos) {
