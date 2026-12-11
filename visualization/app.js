@@ -2013,7 +2013,7 @@ function setEventFilter(sev, btn) {
 // ============================================================================
 
 const DEMO_STAGES = [
-  { title: 'Procedural port approach & V4', desc: 'C4-TCN steering forecaster + 3-seed Port-Hamiltonian A5 ensemble + B3 causal gating active.', sec: 5, act: () => { postControl({ action: 'set_scenario', scenario: 'port_approach' }); } },
+  { title: 'Procedural port approach & V4', desc: 'The public GRIFFITH model uses a single A5 seed with C4-TCN steering and B3 causal gating.', sec: 5, act: () => { postControl({ action: 'set_scenario', scenario: 'port_approach' }); } },
   { title: 'TSS corridors & hazard polygons', desc: 'Procedural shipping corridors and organic polygon zones with spatial target-to-target COLREG flow.', sec: 5, act: () => { postControl({ action: 'set_scenario', scenario: 'shipping_corridors' }); } },
   { title: 'HELMFISH strategic avoidance (180–600s)', desc: 'Multi-step beam search + iterative deepening + dynamic space-time escape corridors (incumbent-challenger anytime planner).', sec: 6, act: () => { postControl({ action: 'set_scenario', scenario: 'crossing_lanes' }); postControl({ action: 'nav_mode', mode: 'experimental' }); } },
   { title: 'Plan E4 vs causal V4 separation', desc: 'Causal V4 stays bit-exact independent of operational plan while E4-E1 previews proposed avoidance turn.', sec: 5, act: () => { if (!layers.plan_cond) toggleLayer('plan_cond', null); } },
@@ -2022,9 +2022,9 @@ const DEMO_STAGES = [
   { title: 'GNSS blackout dead-reckoning', desc: 'Denying GNSS measurements: DO-EKF smoothly transitions to radar landmarks + Doppler speed log.', sec: 6, act: () => { injectFault('restricted_visibility', false); injectFault('gnss_denied', true); } },
   { title: 'GNSS spoofing quarantine', desc: 'Injecting step-spoof jump; NIS χ² gate quarantines GNSS while radar fixes keep track anchored.', sec: 6, act: () => { injectFault('gnss_denied', false); injectFault('gnss_corrupted', true); } },
   { title: '10,000-vessel multi-fidelity world', desc: 'Real backend multi-fidelity simulation of 10,000 vessels with 256 tracked IPC & 512 background contacts.', sec: 7, act: () => { injectFault('gnss_corrupted', false); postControl({ action: 'set_scenario', scenario: 'mixed_maritime' }); setTargetCount(10000); } },
-  { title: 'Adversarial swarm & adaptive load', desc: 'Activating 50% pursuing swarm targets + CPU contention while holding <100 ms cycle deadline.', sec: 6, act: () => { postControl({ action: 'swarm_mode', enabled: true, ratio_pct: 50 }); injectFault('cpu_stress', true); } },
-  { title: 'Hard OS PID crash & respawn', desc: 'Issuing OS kill on nereus_neural; Tier-3 IMEX bridges continuity seamlessly until Tier-4 restores.', sec: 7, act: () => { postControl({ action: 'swarm_mode', enabled: false, ratio_pct: 0 }); injectFault('cpu_stress', false); setTargetCount(24); setTimeout(() => injectFault('kill_neural', true), 450); } },
-  { title: 'Full reset & nominal verification', desc: 'Resetting faults cleanly and returning to nominal causal V4 route operation.', sec: 8, act: () => postControl({ action: 'reset_all' }) },
+  { title: 'Adversarial swarm & adaptive load', desc: 'Enables pursuing swarm targets and CPU contention. Watch cycle timing and planner state in Engineering.', sec: 6, act: () => { postControl({ action: 'swarm_mode', enabled: true, ratio_pct: 50 }); injectFault('cpu_stress', true); } },
+  { title: 'Neural worker crash & recovery', desc: 'Terminates the neural worker to demonstrate physics fallback and supervised recovery.', sec: 7, act: () => { postControl({ action: 'swarm_mode', enabled: false, ratio_pct: 0 }); injectFault('cpu_stress', false); setTargetCount(24); setTimeout(() => injectFault('kill_neural', true), 450); } },
+  { title: 'Full reset & nominal verification', desc: 'Clears faults and restores the default navigation, ECO and search settings.', sec: 8, act: () => postControl({ action: 'reset_all' }) },
 ];
 
 const demoState = { playing: false, stage: 0, timer: null, fixedP99: 0, adaptiveP99: 0, lastNeuralRec: 0 };

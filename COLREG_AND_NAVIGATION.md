@@ -15,7 +15,7 @@ Every control path in NEREUS RT preserves unidirectional separation between simu
   [NavOperatingMode] -----> SimulatedVesselController (inside nereus_telemetry)
   - ROUTE_FOLLOWING (OPEN-LOOP w.r.t. prediction & collision)
   - SCRIPTED_ENCOUNTER (Deterministic naval trials)
-  - EXPERIMENTAL_AVOIDANCE (ECO review build default, SIM-ONLY isolated plan)
+  - EXPERIMENTAL_AVOIDANCE (v1.1.1 default, SIM-ONLY isolated plan)
                                     |
                                     v
                             SE(2) IMEX Truth -> Causal Sensors -> DO-EKF -> TrajectoryPredictor -> CollisionRiskEngine + ColregEngine

@@ -1,6 +1,6 @@
-# HELMFISH ECO engineering review
+# HELMFISH ECO
 
-HELMFISH ECO is a scheduling mode for strategic planning in the NEREUS RT simulator. The development branch starts at review commit `cb332eb`. The original v1.1.1 review archive and evidence stay separate. ECO has no new weights or runtime assets.
+HELMFISH ECO is a scheduling mode for strategic planning in the NEREUS RT simulator. It ships with the existing public models and requires no additional runtime assets.
 
 ## Runtime contract
 
@@ -41,7 +41,7 @@ python validation/helmfish_eco_benchmark.py --build build/win --out build/eco-pa
 The Python runner starts fresh namespaces with matched seeds and conditions, reverses run order for the second repetition, and writes per-run distributions and raw timestamps. Its clear-water scene uses six controlled distant contacts in the validation build only. Production builds omit this fixture. Dense cases use the normal procedural world. The closed-loop C++ regression runs matching scenarios with ECO on and off for each of the five search settings. It checks exact command and state parity within each deterministic build and applies the same model and rule screen to both. For live profile coverage, start a dedicated validation supervisor with `NEREUS_RT_TEST_ECO_CLEAR_TRAFFIC=1` and run `python validation/helmfish_eco_benchmark.py --profiles-probe http://127.0.0.1:8090 --out build/eco-profiles.json`. The probe checks startup, ECO reuse in each profile, full effort in the selected profile after invalidation, and route-following deactivation. The fixtures exercise the application policy. Physical clearance and regulatory compliance require separate validation.
 
 ```powershell
-.\deployment\host\build_windows_review.ps1 -OutputDirectory out/helmfish-eco-review
+.\deployment\host\build_windows_release.ps1 -OutputDirectory out/release
 ```
 
-The existing native QNX regression runner includes the ECO fixture when staged alongside the standard test binaries. A 15-second open-water fixture focuses on eligibility and publication behavior. Dense traffic and the default port approach can require full planning even with ECO enabled at startup. Real-world use and broad safety equivalence are outside this review.
+The existing native QNX regression runner includes the ECO fixture when staged alongside the standard test binaries. A 15-second open-water fixture focuses on eligibility and publication behavior. Dense traffic and the default port approach can require full planning even with ECO enabled at startup. Real-world use and broad safety equivalence are outside the validation scope.

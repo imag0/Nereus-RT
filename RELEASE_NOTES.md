@@ -1,10 +1,12 @@
-# NEREUS RT v1.1.1 | Proposed Windows release notes
+# NEREUS RT v1.1.1 — Neural Reliability & HELMFISH ECO
 
-- Windows selects the fastest usable GRIFFITH path within the current prediction budget. Three-seed models can temporarily use one seed. The public GRIFFITH model ships with one seed. Calibrated physics continues when the neural result is unavailable.
-- Neural IPC discards expired and invalid results, recovers connections automatically, and redials after worker recovery. Worker startup, process exit, model failure, timeouts and budget pressure have distinct diagnostics.
-- Engineering shows the actual inference mode, worker readiness, latency percentiles, timeouts, reconnects, watchdog restarts, resolved assets and the last usable neural prediction.
-- The Windows x64 package uses Unicode paths, checks the model assets against the packaged manifest, and reports missing package files at startup. Update all Windows workers together. The Windows shared-memory ABI is now 8.
-- The candidate retains the 100 ms prediction schedule and existing native QNX and Linux neural behavior. Measured scope and external hardware verification requirements are in the [Windows neural IPC review](docs/NEREUS_RT_1.1.1_NEURAL_IPC.md).
+The Windows simulator adjusts neural inference to its prediction budget, recovers interrupted named-pipe connections and rejects late or invalid replies. Physics continues to provide a current prediction when the neural result is unavailable. Engineering shows the actual inference mode, worker readiness, latency, timeouts, reconnects and model verification status. The Windows launcher and workers support Unicode paths and verify the packaged GRIFFITH assets.
+
+HELMFISH ECO can reuse a recently verified no-action plan during eligible low-risk navigation. HELMFISH restores full planning under the selected search profile when a fresh check is required. Collision assessment and COLREG evaluation continue at their existing cadence. The simulator starts in Strategic avoidance with ECO enabled and the Auto search profile. The ECO toggle and search profile are independent.
+
+Download and extract the [Windows x64 ZIP](https://github.com/imag0/Nereus-RT/releases/download/v1.1.1/NEREUS-RT-v1.1.1-windows-x64.zip) or [Linux x64 tarball](https://github.com/imag0/Nereus-RT/releases/download/v1.1.1/NEREUS-RT-v1.1.1-linux-x64.tar.gz). Check [SHA256SUMS.txt](https://github.com/imag0/Nereus-RT/releases/download/v1.1.1/SHA256SUMS.txt) and follow the included launcher instructions. Use all executables from the same package. Shared-memory ABI is 10 on Windows and 9 on Linux and QNX. The public GRIFFITH model retains its single seed and existing model parameters.
+
+Validation covers controlled simulator workloads. Measured timing varies with hardware and load, and ECO savings depend on scenario eligibility. QNX runs from source with a separately obtained SDK. [Validation](Validations.md#v111-release-validation) · [Windows neural IPC](docs/NEREUS_RT_1.1.1_NEURAL_IPC.md) · [HELMFISH ECO](docs/HELMFISH_ECO.md) · [Known limitations](KNOWN_LIMITATIONS.md)
 
 ## NEREUS RT v1.1.0 | Engineering & Reliability Update
 

@@ -8,7 +8,7 @@
 
 `C++20` · `QNX Neutrino 8.0` · `Linux / WSL2` · `Windows` · `AGPL-3.0`
 
-[Devpost submission](https://devpost.com/software/nereus-rt) · [Demonstration video](https://www.youtube.com/watch?v=P8Og0WxlcsQ) · [Quick start](#quick-start) · [Architecture](#architecture) · [Research](#griffith-trajectory-prediction) · [Validation](Validations.md)
+[Download v1.1.1](https://github.com/imag0/Nereus-RT/releases/tag/v1.1.1) · [Devpost submission](https://devpost.com/software/nereus-rt) · [Demonstration video](https://www.youtube.com/watch?v=P8Og0WxlcsQ) · [Quick start](#quick-start) · [Architecture](#architecture) · [Validation](Validations.md)
 
 </div>
 
@@ -22,7 +22,7 @@ NEREUS RT is a standalone maritime simulation and decision-support research prot
 
 The runtime is written in C++20 and runs offline, including its neural inference and browser-based interface. QNX is a first-class execution target, with native message passing, real-time scheduling, process supervision and a diagnostic resource manager.
 
-> **Scope:** Simulation-only research. Phase V is conditionally qualified for the audited simulator profiles and is the candidate prepared here. Phase IV remains the separately deployed candidate. [Qualification evidence](validation/PUBLIC_EVIDENCE.md) · [Limitations](KNOWN_LIMITATIONS.md)
+> **Scope:** Simulation-only research. Phase V was conditionally qualified for the audited simulator profiles that preceded v1.1.0. v1.1.1 adds Windows neural recovery and HELMFISH ECO. [Release validation](Validations.md#v111-release-validation) · [Historical qualification](validation/PUBLIC_EVIDENCE.md) · [Limitations](KNOWN_LIMITATIONS.md)
 
 ## What NEREUS does
 
@@ -147,7 +147,11 @@ Native QNX functional qualification was conducted using native QNX Neutrino 8.0 
 
 ## Quick start
 
-The runtime requires a compatible C++20 toolchain. Python is used by optional training, plotting and validation tools, not by runtime inference or the offline HMI. See the [QNX codelab](docs/QNX_CODELAB_TUTORIAL.md) for a guided native setup.
+Download the portable [Windows x64 ZIP](https://github.com/imag0/Nereus-RT/releases/download/v1.1.1/NEREUS-RT-v1.1.1-windows-x64.zip) or [Linux x64 tarball](https://github.com/imag0/Nereus-RT/releases/download/v1.1.1/NEREUS-RT-v1.1.1-linux-x64.tar.gz) and verify it against [SHA256SUMS.txt](https://github.com/imag0/Nereus-RT/releases/download/v1.1.1/SHA256SUMS.txt). Extract the entire archive and run `powershell -NoProfile -File .\launch_demo.ps1` on Windows or `./launch_demo.sh` on Linux. Open <http://127.0.0.1:8090/>. The packages include the offline interface and public model files.
+
+v1.1.1 improves Windows neural IPC recovery and starts the simulator in Strategic avoidance with HELMFISH ECO enabled and search profile Auto. Engineering shows the inference mode, planner state and whether ECO is actively reusing a checked plan. [Release notes](RELEASE_NOTES.md) · [ECO configuration](docs/HELMFISH_ECO.md) · [Windows troubleshooting](docs/NEREUS_RT_1.1.1_NEURAL_IPC.md)
+
+To build from source, use a compatible C++20 toolchain. Python supports the optional training, plotting and validation tools. See the [QNX codelab](docs/QNX_CODELAB_TUTORIAL.md) for a guided native setup.
 
 ### Windows (MinGW-W64 GCC + Ninja)
 

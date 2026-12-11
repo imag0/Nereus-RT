@@ -35,6 +35,12 @@ Telemetry publishes observations through shared memory. The estimator reads that
 - All real-time estimation, physics, inference, collision scoring, supervision, and HTTP/JSON serving execute in native C++20 processes (`QNX 8.0`, `Linux POSIX`, or `Windows`).
 - Only the browser client rendering [visualization/index.html](visualization/index.html) runs externally over HTTP/SSE port `8090`.
 
+## v1.1.1 runtime changes
+
+The Windows predictor limits neural IPC to the remaining per-cycle budget and validates each reply against the active request and input epoch. It can select a lower-cost mode for an ensemble-capable model or continue with current calibrated physics output. The public model supports one seed. Linux and native QNX retain their existing neural IPC paths. [Windows neural IPC](docs/NEREUS_RT_1.1.1_NEURAL_IPC.md)
+
+The collision worker evaluates the usual risk and COLREG outputs before the ECO check. ECO can defer optional planner work while a verified no-action snapshot remains fresh and applicable. Required checks run under the selected search profile. Shared-memory ABI is 10 on Windows and 9 on Linux and QNX. [HELMFISH ECO](docs/HELMFISH_ECO.md)
+
 ## 5. Phase V audit candidate lifecycle and IPC
 
 - The QNX diagnostic dispatcher uses a 50 ms receive timeout. Its thread frees the dispatch context on exit. The supervisor joins the thread, then detaches the registration and destroys the dispatch object. The timeout bounds the idle receive on the tested path. Handler execution and thread scheduling also contribute to shutdown time. [QNX dispatch timeout](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/d/dispatch_timeout.html), [QNX detach semantics](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.lib_ref/topic/r/resmgr_detach.html)

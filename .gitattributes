@@ -11,6 +11,7 @@
 /tests/** -text
 /tools/** -text
 /validation/** -text
+/deployment/host/*.sh text eol=lf
 
 # Preserve whitespace emitted inside the supplied Matplotlib SVG paths.
 /docs/media/research/pipeline-latency-decomposition.svg whitespace=-blank-at-eol

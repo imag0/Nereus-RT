@@ -2,9 +2,15 @@
 
 The [research figure index](docs/media/research/README.md) connects the public measurements to their source receipts. The [Phase V provenance record](validation/evidence/phase5/qualification-provenance.json) identifies the source and public model assets prepared for publication.
 
+## v1.1.1 release validation
+
+The release combines Windows neural IPC reliability work with HELMFISH ECO. Host tests use Windows x64 and Alpine Linux x64 on WSL2. Native QNX Neutrino 8 x64 tests run in a virtual machine with separately licensed tools. The regression suites cover portable model parity and replay, strategic navigation, multiprocess publication, worker fault recovery and bounded IPC. The Windows suite also exercises delayed neural responses, invalid assets, degraded inference modes and automatic recovery.
+
+The HELMFISH fixture pairs ECO on and off across all five search profiles with identical seeds. It checks simulated commands, state, plan validity and a COLREG rule screen. Live scenarios verify default startup, verified no-action reuse, a return to the selected full planning profile, and collision publications through the transition. These tests cover the exercised simulator conditions. [ECO methods](docs/HELMFISH_ECO.md) · [Windows IPC methods](docs/NEREUS_RT_1.1.1_NEURAL_IPC.md) · [Known limitations](KNOWN_LIMITATIONS.md)
+
 ## Phase V independent audit corrections
 
-**Phase V is CONDITIONALLY QUALIFIED for the audited simulator profiles and is the candidate prepared for publication.** Phase IV remains the separately deployed candidate. Full qualification remains open because the constrained planner fixtures still fail, contention latency tails remain elevated, and wider shared-memory concurrency lacks general verification. Phase V uses shared-memory ABI version 7 and retains its model files, navigation assertions and simulator authority limits. The native campaigns ran on QNX 8.0 x86-64 in VMware. Native performance data, raw output and deployment archives remain in the local development evidence store.
+**Phase V was CONDITIONALLY QUALIFIED for the audited simulator profiles and forms the basis of v1.1.0.** Phase IV remains the separately deployed candidate. Full qualification remains open because the constrained planner fixtures still fail, contention latency tails remain elevated, and wider shared-memory concurrency lacks general verification. Phase V uses shared-memory ABI version 7 and retains its model files, navigation assertions and simulator authority limits. The native campaigns ran on QNX 8.0 x86-64 in VMware. Native performance data, raw output and deployment archives remain in the local development evidence store.
 
 | Check | Phase V result | Method and environment | Reproduction and evidence |
 | --- | --- | --- | --- |
