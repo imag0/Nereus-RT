@@ -71,12 +71,17 @@ public:
     std::string build_recorder_json();
     std::string handle_fault_post(const std::string& body);
     std::string cfg_file;
+#ifdef NEREUS_PLATFORM_WINDOWS
+    std::string weights_file;
+    std::string manifest_file;
+#endif
 
     std::mutex mu;
     std::string bin_dir;
     std::string asset_root;
     std::string viz_dir;
     platform::SharedStateRegion shm;
+    std::mutex topology_mu;
     SupervisedProcessInfo procs[5]{};  // telemetry, estimator, neural, predictor, collision
     std::array<TimelineEvent, kMaxEvents> events{};
     size_t event_head = 0;

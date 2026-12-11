@@ -609,6 +609,9 @@ html[data-theme="night"] .hud-tl, html[data-theme="night"] .hud-tr, html[data-th
 .timing-grid div { background: var(--bg-app); padding: 3px 5px; border: 1px solid var(--border-subtle); }
 .timing-grid span { display: block; font-size: 10px; color: var(--text-muted); }
 .timing-grid b { color: var(--text-primary); font-weight: 600; }
+.neural-path { overflow-wrap: anywhere; }
+#neuralDiagnostics[hidden],
+#neuralCalibration:empty { display: none; }
 
 #latencyCanvas {
   width: 100%;

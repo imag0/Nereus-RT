@@ -1,4 +1,12 @@
-# NEREUS RT v1.1.0 — Engineering & Reliability Update
+# NEREUS RT v1.1.1 | Proposed Windows release notes
+
+- Windows selects the fastest usable GRIFFITH path within the current prediction budget. Three-seed models can temporarily use one seed. The public GRIFFITH model ships with one seed. Calibrated physics continues when the neural result is unavailable.
+- Neural IPC discards expired and invalid results, recovers connections automatically, and redials after worker recovery. Worker startup, process exit, model failure, timeouts and budget pressure have distinct diagnostics.
+- Engineering shows the actual inference mode, worker readiness, latency percentiles, timeouts, reconnects, watchdog restarts, resolved assets and the last usable neural prediction.
+- The Windows x64 package uses Unicode paths, checks the model assets against the packaged manifest, and reports missing package files at startup. Update all Windows workers together. The Windows shared-memory ABI is now 8.
+- The candidate retains the 100 ms prediction schedule and existing native QNX and Linux neural behavior. Measured scope and external hardware verification requirements are in the [Windows neural IPC review](docs/NEREUS_RT_1.1.1_NEURAL_IPC.md).
+
+## NEREUS RT v1.1.0 | Engineering & Reliability Update
 
 NEREUS RT v1.1.0 brings together five engineering validation and hardening campaigns. It improves how the simulator shares predictions with collision assessment, strengthens service recovery and native QNX lifecycle behavior, and publishes reproducible scientific evidence.
 

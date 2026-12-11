@@ -1,4 +1,5 @@
 #include "nereus_rt/vessel_profile.hpp"
+#include "nereus_rt/paths.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -197,7 +198,7 @@ RuntimeModelConfig RuntimeModelConfig::fallback_defaults() {
 }
 
 RuntimeModelConfig RuntimeModelConfig::load_from_json_file(const std::string& path) {
-    std::ifstream ifs(path, std::ios::binary);
+    std::ifstream ifs(utf8_path(path), std::ios::binary);
     if (!ifs) {
         throw std::runtime_error("Cannot open runtime model config: " + path);
     }

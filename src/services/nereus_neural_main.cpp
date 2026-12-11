@@ -4,7 +4,12 @@
 #include "nereus_rt/platform.hpp"
 #include "nereus_rt/prediction.hpp"
 #include "nereus_rt/vessel_profile.hpp"
+#ifdef NEREUS_PLATFORM_WINDOWS
+#include "nereus_rt/paths.hpp"
+#include "../../platform/windows/win_model_assets.hpp"
+#endif
 
+#include <algorithm>
 #include <atomic>
 #include <csignal>
 #include <cstdlib>
@@ -17,23 +22,96 @@ using namespace nereus_rt;
 namespace {
 std::atomic<bool> g_stop{false};
 void on_sig(int) { g_stop.store(true); }
+
+#ifdef NEREUS_RT_NEURAL_TEST_DELAYS
+uint32_t test_delay_ms(const char* name) {
+    const char* text = std::getenv(name);
+    return text ? static_cast<uint32_t>(std::clamp(std::atoi(text), 0, 10000)) : 0;
+}
+#endif
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef NEREUS_PLATFORM_WINDOWS
+    platform::Utf8Arguments utf8_args(argc, argv);
+#endif
     std::signal(SIGINT, on_sig);
     std::signal(SIGTERM, on_sig);
 
     std::string weights_path = "models/nereus_griffith.nrtw";
     std::string cfg_path = "models/griffith_runtime_config.json";
+#ifdef NEREUS_PLATFORM_WINDOWS
+    std::string manifest_path;
+#endif
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
         if (a == "--weights" && i + 1 < argc) weights_path = argv[++i];
         else if (a == "--config" && i + 1 < argc) cfg_path = argv[++i];
+#ifdef NEREUS_PLATFORM_WINDOWS
+        else if (a == "--manifest" && i + 1 < argc) manifest_path = argv[++i];
+#endif
     }
 
     platform::drop_excess_privileges();
     platform::set_realtime_priority(16, true);
 
+#ifdef NEREUS_PLATFORM_WINDOWS
+    platform::SharedStateRegion shm;
+    for (int retry = 0; retry < 40 && !shm.open_or_create("state", false); ++retry) {
+        platform::sleep_ms(25);
+    }
+
+    using ipc::NeuralState;
+    const uint32_t pid = platform::current_pid();
+    const auto report = [&](NeuralState state) {
+        if (shm.ptr()) {
+            __atomic_store_n(&shm.ptr()->neural_model, ipc::neural_state_word(pid, state), __ATOMIC_RELEASE);
+        }
+    };
+    const auto park_unready = [&](NeuralState state, const std::string& detail) {
+        report(state);
+        platform::log_rt_event("nereus_neural", 1, detail.c_str());
+        // A persistent model or bind error is visible without a crash/restart loop.
+        while (!g_stop.load()) platform::sleep_ms(100);
+        return 1;
+    };
+#ifdef NEREUS_RT_NEURAL_TEST_DELAYS
+    platform::sleep_ms(test_delay_ms("NEREUS_RT_TEST_NEURAL_START_MS"));
+    const uint32_t single_delay_ms = test_delay_ms("NEREUS_RT_TEST_NEURAL_SINGLE_MS");
+    const uint32_t ensemble_delay_ms = test_delay_ms("NEREUS_RT_TEST_NEURAL_ENSEMBLE_MS");
+    const bool delay_first_ensemble = test_delay_ms("NEREUS_RT_TEST_NEURAL_DELAY_FIRST_ENSEMBLE") != 0;
+    bool ensemble_seen = false;
+#endif
+    if (manifest_path.empty() && weights_path == "models/nereus_griffith.nrtw" &&
+        cfg_path == "models/griffith_runtime_config.json") {
+        manifest_path = "models/griffith_manifest.json";
+    }
+    if (!manifest_path.empty()) {
+        try {
+            const auto checked = platform::verify_model_assets(manifest_path, cfg_path, weights_path);
+            if (checked != NeuralState::STARTING) {
+                return park_unready(checked, ipc::neural_state_name(checked));
+            }
+        } catch (const std::exception& e) {
+            return park_unready(NeuralState::MANIFEST_INVALID, e.what());
+        }
+    }
+
+    auto mcfg_ptr = std::make_unique<RuntimeModelConfig>();
+    try { *mcfg_ptr = RuntimeModelConfig::load_from_json_file(cfg_path); }
+    catch (const std::exception& e) { return park_unready(NeuralState::CONFIG_INVALID, e.what()); }
+    const RuntimeModelConfig& mcfg = *mcfg_ptr;
+
+    auto neural_ptr = std::make_unique<PhNeuralEngine>();
+    PhNeuralEngine& neural = *neural_ptr;
+    try {
+        if (!neural.initialize(weights_path, mcfg) || (!manifest_path.empty() && !neural.c4_available())) {
+            return park_unready(NeuralState::WEIGHTS_INVALID, weights_path);
+        }
+    } catch (const std::exception& e) {
+        return park_unready(NeuralState::MODEL_INIT_FAILED, e.what());
+    }
+#else
     auto mcfg_ptr = std::make_unique<RuntimeModelConfig>(RuntimeModelConfig::fallback_defaults());
     try { *mcfg_ptr = RuntimeModelConfig::load_from_json_file(cfg_path); } catch (...) {}
     const RuntimeModelConfig& mcfg = *mcfg_ptr;
@@ -43,19 +121,26 @@ int main(int argc, char** argv) {
     if (!neural.initialize(weights_path, mcfg)) {
         platform::log_rt_event("nereus_neural", 1, "Failed to load primary weights; neural service unready");
     }
+#endif
     auto predictor_ptr = std::make_unique<TrajectoryPredictor>();
     TrajectoryPredictor& predictor = *predictor_ptr;
     predictor.configure(mcfg, &neural);
 
+#ifndef NEREUS_PLATFORM_WINDOWS
     platform::SharedStateRegion shm;
     for (int retry = 0; retry < 40 && !shm.open_or_create("state", false); ++retry) {
         platform::sleep_ms(25);
     }
+#endif
 
     platform::IpcServer srv;
     if (!srv.bind("neural_svc")) {
+#ifdef NEREUS_PLATFORM_WINDOWS
+        return park_unready(NeuralState::BIND_FAILED, "Failed to bind neural_svc");
+#else
         platform::log_rt_event("nereus_neural", 2, "Failed to bind neural_svc");
         return 1;
+#endif
     }
 
     auto hist_ptr = std::make_unique<LatencyHistogram>(30000.0);
@@ -67,11 +152,14 @@ int main(int argc, char** argv) {
     auto resp_ptr = std::make_unique<ipc::NeuralInferResponse>();
     std::ofstream timing;
     if (const char* path = std::getenv("NEREUS_RT_NEURAL_TRACE")) {
-        timing.open(path, std::ios::app);
+        timing.open(path, std::ios::app | std::ios::ate);
         if (timing.tellp() == 0)
             timing << "seq,start_ns,request_ns,relax_ns,causal_ns,covariance_ns,end_ns,reply_ns,reply_ok,fast,plan\n";
     }
 
+#ifdef NEREUS_PLATFORM_WINDOWS
+    report(neural.ens3_available() ? NeuralState::READY_ENSEMBLE : NeuralState::READY_SINGLE);
+#endif
     while (!g_stop.load()) {
         if (shm.ptr()) {
             auto& hb = shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::NEURAL)];
@@ -82,6 +170,10 @@ int main(int argc, char** argv) {
             hb.pid = platform::current_pid();
             hb.cycles_completed = cycles;
             hb.timing = hist.compute_stats(100000.0, 10);
+#ifdef NEREUS_PLATFORM_WINDOWS
+            shm.ptr()->neural_service_timing.publish({pid, hb.timing.cycle_count,
+                hb.timing.median_us, hb.timing.p95_us, hb.timing.p99_us});
+#endif
         }
 
         ipc::WireHeader hdr{};
@@ -100,7 +192,26 @@ int main(int argc, char** argv) {
             resp = ipc::NeuralInferResponse{};
             resp.seq = req.seq;
             uint64_t relax_end = t0, causal_end = t0, covariance_end = t0;
-            if (neural.is_ready()) {
+            bool request_valid = true;
+#ifdef NEREUS_PLATFORM_WINDOWS
+            request_valid = hdr.payload_bytes == sizeof(req) && hdr.seq == req.seq &&
+                hdr.sender_id == static_cast<uint16_t>(ipc::ServiceId::PREDICTOR) &&
+                req.fast_single_seed <= 1 && req.deadline_ns > hdr.monotonic_ns &&
+                req.deadline_ns - hdr.monotonic_ns <= ipc::kNeuralRpcMaxNs;
+            if (request_valid && t0 >= req.deadline_ns) {
+                srv.reply_before(rhandle, hdr, nullptr, 0, req.deadline_ns);
+                continue;
+            }
+#endif
+            if (request_valid && neural.is_ready()) {
+#ifdef NEREUS_RT_NEURAL_TEST_DELAYS
+                const bool ensemble = !req.fast_single_seed && neural.ens3_available();
+                const uint32_t delay = ensemble
+                    ? (delay_first_ensemble && ensemble_seen ? 0 : ensemble_delay_ms)
+                    : single_delay_ms;
+                ensemble_seen |= ensemble;
+                if (delay) platform::sleep_until_ns(t0 + uint64_t{delay} * 1'000'000);
+#endif
                 bool ood_abs = false;
                 resp.encoder = neural.run_encoder_seed(0, req.window);
                 resp.a5_relax_traj = predictor.run_a5_hybrid_seed(
@@ -154,12 +265,21 @@ int main(int argc, char** argv) {
             }
             const uint64_t end = platform::monotonic_now_ns();
             resp.infer_us = static_cast<double>(end - t0) / 1000.0;
-            hist.record_us(resp.infer_us);
-            ++cycles;
+            if (request_valid) {
+                hist.record_us(resp.infer_us);
+                ++cycles;
+            }
 
             ipc::WireHeader rh = hdr;
             rh.msg_type = static_cast<uint16_t>(ipc::MsgType::NEURAL_INFER_RESP);
+#ifdef NEREUS_PLATFORM_WINDOWS
+            rh.sender_id = static_cast<uint16_t>(ipc::ServiceId::NEURAL);
+            const bool delivered = request_valid
+                ? srv.reply_before(rhandle, rh, &resp, sizeof(resp), req.deadline_ns)
+                : srv.reply(rhandle, rh, &resp, sizeof(resp));
+#else
             const bool delivered = srv.reply(rhandle, rh, &resp, sizeof(resp));
+#endif
             if (timing) {
                 timing << req.seq << ',' << t0 << ',' << hdr.monotonic_ns << ',' << relax_end
                     << ',' << causal_end << ',' << covariance_end << ',' << end << ','

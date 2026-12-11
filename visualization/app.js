@@ -1821,6 +1821,29 @@ function updateDomPanels(state) {
   setText('tmMax', fmtUs(tm.max_us));
   setText('tmJitter', fmtUs(tm.jitter_us));
 
+  const neural = state.neural_diagnostics;
+  const neuralPanel = document.getElementById('neuralDiagnostics');
+  if (neuralPanel) neuralPanel.hidden = !neural;
+  if (neural) {
+    setText('neuralMode', neural.active_mode.replaceAll('_', ' '));
+    const reason = neural.reason === 'NONE' ? '' : ` · ${neural.reason}`;
+    setText('neuralStatus', `${neural.service_state}${reason}`);
+    setText('neuralCalibration', neural.uncertainty_profile === 'SINGLE_SEED_UNVALIDATED_FOR_ENSEMBLE'
+      ? 'Reduced to one seed. Uncertainty coverage for this ensemble profile is unverified.' : '');
+    setText('neuralBudget', fmtUs(neural.prediction_budget_us));
+    for (const percentile of [50, 95, 99]) {
+      setText(`neuralP${percentile}`, neural.inference_samples ? fmtUs(neural[`inference_p${percentile}_us`]) : '--');
+    }
+    setText('neuralTimeouts', neural.ipc_timeouts);
+    setText('neuralFailures', neural.consecutive_failed_requests);
+    setText('neuralReconnects', neural.reconnections);
+    setText('neuralRestarts', neural.watchdog_restarts);
+    setText('neuralLast', neural.last_success_seq ? `#${neural.last_success_seq} · ${Math.round(neural.last_success_age_ms)} ms` : '--');
+    setText('neuralWeights', neural.weights_path);
+    setText('neuralConfig', neural.config_path);
+    setText('neuralManifest', neural.manifest_path);
+  }
+
   const simPop = state.simulated_vessel_count ?? (state.targets || []).length;
   const trkPop = state.tracked_vessel_count ?? (state.targets || []).length;
   const mmgPop = state.mmg_active_count ?? trkPop;

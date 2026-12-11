@@ -39,14 +39,15 @@ bool pipe_operation(HANDLE pipe, uint64_t deadline, DWORD& transferred, Start st
     } else if (error == ERROR_PIPE_CONNECTED && accept_existing) {
         error = ERROR_SUCCESS;
     } else if (error == ERROR_IO_PENDING) {
-        if (WaitForSingleObject(operation.hEvent, static_cast<DWORD>(ipc_remaining_ms(deadline))) == WAIT_OBJECT_0) {
+        const DWORD wait = WaitForSingleObject(operation.hEvent, static_cast<DWORD>(ipc_remaining_ms(deadline)));
+        if (wait == WAIT_OBJECT_0) {
             error = GetOverlappedResult(pipe, &operation, &transferred, FALSE) ? ERROR_SUCCESS : GetLastError();
         } else {
+            error = wait == WAIT_TIMEOUT ? ERROR_TIMEOUT : GetLastError();
             CancelIoEx(pipe, &operation);
             // Cancellation is asynchronous. Keep the event, OVERLAPPED and buffer
             // alive until the local pipe operation has completed or been canceled.
             GetOverlappedResult(pipe, &operation, &transferred, TRUE);
-            error = ERROR_TIMEOUT;
         }
     }
     CloseHandle(operation.hEvent);
@@ -63,7 +64,11 @@ bool write_exact(HANDLE pipe, const void* buffer, size_t size, uint64_t deadline
         const auto chunk = static_cast<DWORD>(std::min<size_t>(size - sent, 65536));
         if (!pipe_operation(pipe, deadline, transferred, [&](OVERLAPPED& operation) {
                 return WriteFile(pipe, bytes + sent, chunk, nullptr, &operation) != FALSE;
-            }) || transferred == 0) return false;
+            })) return false;
+        if (transferred == 0) {
+            SetLastError(ERROR_BROKEN_PIPE);
+            return false;
+        }
         sent += transferred;
     }
     return true;
@@ -80,7 +85,11 @@ bool read_exact(HANDLE pipe, void* buffer, size_t size, uint64_t deadline, size_
         });
         have += transferred;
         if (received) *received = have;
-        if (!ok || transferred == 0) return false;
+        if (!ok) return false;
+        if (transferred == 0) {
+            SetLastError(ERROR_BROKEN_PIPE);
+            return false;
+        }
     }
     return true;
 }
@@ -150,7 +159,9 @@ bool IpcServer::receive(
         if (!pipe_operation(impl_->listen_pipe, deadline, transferred, [&](OVERLAPPED& operation) {
                 return ConnectNamedPipe(impl_->listen_pipe, &operation) != FALSE;
             }, true)) {
-            DisconnectNamedPipe(impl_->listen_pipe);
+            // A client may connect as the overlapped accept is cancelled. Leave
+            // a timed-out listener intact so the next receive can accept it.
+            if (GetLastError() != ERROR_TIMEOUT) DisconnectNamedPipe(impl_->listen_pipe);
             return false;
         }
         impl_->client_pipe = impl_->listen_pipe;
@@ -180,10 +191,19 @@ bool IpcServer::reply(
     const void* payload,
     size_t payload_bytes
 ) {
+    return reply_before(reply_handle, hdr, payload, payload_bytes, ipc_deadline_ns(50));
+}
+
+bool IpcServer::reply_before(
+    int64_t reply_handle,
+    const ipc::WireHeader& hdr,
+    const void* payload,
+    size_t payload_bytes,
+    uint64_t deadline
+) {
     HANDLE h = reinterpret_cast<HANDLE>(reply_handle);
     if (!impl_ || h == INVALID_HANDLE_VALUE || h != impl_->client_pipe ||
         payload_bytes > UINT32_MAX || (payload_bytes && !payload)) return false;
-    const uint64_t deadline = ipc_deadline_ns(50);
     ipc::WireHeader out = hdr;
     out.magic = ipc::kWireMagic;
     out.payload_bytes = static_cast<uint32_t>(payload_bytes);
@@ -205,6 +225,7 @@ IpcClient::~IpcClient() {
 
 bool IpcClient::connect(const std::string& endpoint_name, uint32_t timeout_ms) {
     disconnect();
+    last_result_ = IpcResult::DISCONNECTED;
     std::string pn = make_pipe_path(endpoint_name);
     const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     while (true) {
@@ -251,7 +272,15 @@ bool IpcClient::send_receive(
     size_t max_resp_bytes,
     uint32_t timeout_ms
 ) {
-    if (!is_connected() || req_bytes > UINT32_MAX || (req_bytes && !req_payload)) return false;
+    resp_hdr = ipc::WireHeader{};
+    last_result_ = IpcResult::DISCONNECTED;
+    if (!is_connected()) return false;
+    const auto fail = [&](IpcResult result) {
+        last_result_ = result;
+        disconnect();
+        return false;
+    };
+    if (req_bytes > UINT32_MAX || (req_bytes && !req_payload)) return fail(IpcResult::INVALID_FRAME);
     const uint64_t deadline = ipc_deadline_ns(timeout_ms);
     ipc::WireHeader hdr;
     hdr.magic = ipc::kWireMagic;
@@ -262,17 +291,24 @@ bool IpcClient::send_receive(
     hdr.seq = seq;
     hdr.monotonic_ns = monotonic_now_ns();
 
+    const auto io_failure = [&] {
+        const DWORD error = GetLastError();
+        return fail(error == ERROR_TIMEOUT || monotonic_now_ns() >= deadline
+            ? IpcResult::TIMEOUT : IpcResult::DISCONNECTED);
+    };
     if (!write_exact(impl_->pipe, &hdr, sizeof(hdr), deadline) ||
         (req_bytes && !write_exact(impl_->pipe, req_payload, req_bytes, deadline)) ||
-        !read_exact(impl_->pipe, &resp_hdr, sizeof(resp_hdr), deadline) ||
-        resp_hdr.magic != ipc::kWireMagic || resp_hdr.seq != seq || resp_hdr.payload_bytes > max_resp_bytes ||
-        (resp_hdr.payload_bytes && !resp_payload) ||
-        (resp_hdr.payload_bytes &&
-         (!read_exact(impl_->pipe, resp_payload, resp_hdr.payload_bytes, deadline) ||
-          ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32))) {
-        disconnect();
-        return false;
+        !read_exact(impl_->pipe, &resp_hdr, sizeof(resp_hdr), deadline)) return io_failure();
+    if (resp_hdr.magic != ipc::kWireMagic || resp_hdr.seq != seq || resp_hdr.payload_bytes > max_resp_bytes ||
+        (resp_hdr.payload_bytes && !resp_payload)) return fail(IpcResult::INVALID_FRAME);
+    if (resp_hdr.payload_bytes) {
+        if (!read_exact(impl_->pipe, resp_payload, resp_hdr.payload_bytes, deadline)) return io_failure();
+        if (ipc::crc32_ieee(resp_payload, resp_hdr.payload_bytes) != resp_hdr.crc32) {
+            return fail(IpcResult::INVALID_FRAME);
+        }
     }
+    if (monotonic_now_ns() >= deadline) return fail(IpcResult::TIMEOUT);
+    last_result_ = IpcResult::OK;
     return true;
 }
 

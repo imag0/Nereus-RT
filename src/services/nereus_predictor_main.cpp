@@ -6,11 +6,15 @@
 #include "nereus_rt/prediction.hpp"
 #include "nereus_rt/scheduler.hpp"
 #include "nereus_rt/vessel_profile.hpp"
+#ifdef NEREUS_PLATFORM_WINDOWS
+#include "windows_neural_cycle.hpp"
+#endif
 
 #include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <csignal>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -38,6 +42,9 @@ double cadence_hz_for_risk(RiskTier r, bool adaptive) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef NEREUS_PLATFORM_WINDOWS
+    platform::Utf8Arguments utf8_args(argc, argv);
+#endif
     std::signal(SIGINT, on_sig);
     std::signal(SIGTERM, on_sig);
     std::ofstream epoch_trace;
@@ -78,7 +85,11 @@ int main(int argc, char** argv) {
     }
 
     platform::IpcClient est_cli;
+#ifdef NEREUS_PLATFORM_WINDOWS
+    WindowsNeuralCycle neural_cycle;
+#else
     platform::IpcClient neural_cli;
+#endif
 
     auto bundle_ptr = std::make_unique<ipc::PredictionBundle>();
     auto prev_targets = std::make_unique<VesselPredictionResult[]>(kMaxVessels);
@@ -123,6 +134,9 @@ int main(int argc, char** argv) {
 
         FaultControlState faults{};
         if (shm.ptr()) faults = shm.ptr()->fault_ctrl;
+#ifdef NEREUS_PLATFORM_WINDOWS
+        neural_cycle.begin_cycle();
+#endif
 
         if (faults.reset_epoch != active_epoch) {
             active_epoch = faults.reset_epoch;
@@ -216,6 +230,11 @@ int main(int argc, char** argv) {
             bundle_ptr->own_hybrid_raw_traj = phys;
             bundle_ptr->has_layer_trajs = 1;
 
+#ifdef NEREUS_PLATFORM_WINDOWS
+            const bool neural_ok = shm.ptr() && neural_cycle.infer(*shm.ptr(), *win_ptr, active_epoch,
+                est.monotonic_ns, snap.monotonic_ns, cycle, next_tick, faults.neural_fault != 0,
+                faults.cpu_stress_active != 0, *req_ptr, *resp_ptr);
+#else
             bool neural_ok = false;
             if (!faults.neural_fault) {
                 if (!neural_cli.is_connected()) neural_cli.connect("neural_svc", 15);
@@ -235,6 +254,7 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+#endif
 
             if (neural_ok) {
                 // Hysteresis on OOD abstention so borderline values never chatter TIER4 <-> TIER3
@@ -266,17 +286,30 @@ int main(int argc, char** argv) {
                     resp_ptr->c4_used ? &resp_ptr->steering_intent : nullptr,
                     exec_name
                 );
+#ifndef NEREUS_PLATFORM_WINDOWS
                 if (shm.ptr() && own_pred.valid &&
                     own_pred.tier_used == PredictionTier::TIER4_HYBRID_PH_V3) {
                     shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::NEURAL)].valid_output_ns =
                         platform::monotonic_now_ns();
                 }
+#endif
             } else {
                 tier4_reenter_streak = 0;
                 own_pred = predictor.predict_ownship(
                     est, *win_ptr, PredictionTier::TIER3_CALIBRATED_PHYSICS, false,
                     ValidityBit::NEURAL_SERVICE_DOWN
                 );
+#ifdef NEREUS_PLATFORM_WINDOWS
+                std::snprintf(own_pred.degradation_reason, sizeof(own_pred.degradation_reason),
+                              "%s", ipc::neural_reason_name(neural_cycle.metrics.reason));
+                if (!mcfg.loaded_from_file) {
+                    constexpr char default_physics[] = "Default_Physics_IMEX";
+                    own_pred.validity_bits |= ValidityBit::UNCALIBRATED_VESSEL;
+                    std::strcpy(own_pred.executed_model, default_physics);
+                    std::strcpy(own_pred.actual_contributing_model, default_physics);
+                    std::strcpy(own_pred.fallback_model, default_physics);
+                }
+#endif
             }
         } else if (have_live) {
             NeuralInputWindow& w_tmp = *win_ptr;
@@ -430,8 +463,19 @@ int main(int argc, char** argv) {
             bundle_ptr->cycle_timing = hist.compute_stats(100000.0, 10);
             bundle_ptr->monotonic_ns = platform::monotonic_now_ns();
 
-            if (shm.ptr()) {
+            if (shm.ptr()
+#ifdef NEREUS_PLATFORM_WINDOWS
+                && shm.ptr()->fault_ctrl.reset_epoch == active_epoch
+#endif
+            ) {
                 ipc::publish_snapshot(shm.ptr()->pred_seq, shm.ptr()->latest_predictions, *bundle_ptr);
+#ifdef NEREUS_PLATFORM_WINDOWS
+                neural_cycle.report_prediction(own_pred, *resp_ptr, bundle_ptr->monotonic_ns);
+                if (own_pred.valid && own_pred.tier_used == PredictionTier::TIER4_HYBRID_PH_V3) {
+                    shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::NEURAL)].valid_output_ns =
+                        bundle_ptr->monotonic_ns;
+                }
+#endif
                 if (have_live) {
                     shm.ptr()->resource_status.publish({bundle_ptr->tick_seq, est.monotonic_ns, bundle_ptr->sim_time_s,
                         bundle_ptr->target_count, faults.gnss_denied, faults.neural_fault, bundle_ptr->cycle_timing.p99_us});
@@ -445,6 +489,9 @@ int main(int argc, char** argv) {
         }
 
         if (shm.ptr()) {
+#ifdef NEREUS_PLATFORM_WINDOWS
+            shm.ptr()->neural_metrics.publish(neural_cycle.metrics);
+#endif
             if (!have_live) shm.ptr()->resource_status.publish({});
             auto& hb = shm.ptr()->heartbeats[static_cast<int>(ipc::ServiceId::PREDICTOR)];
             hb.service_id = static_cast<uint8_t>(ipc::ServiceId::PREDICTOR);

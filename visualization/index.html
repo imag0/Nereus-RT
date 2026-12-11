@@ -478,6 +478,33 @@
         </div>
       </section>
 
+      <section id="neuralDiagnostics" class="rail-sec" hidden>
+        <div class="sec-hdr">
+          <h2>Neural inference</h2>
+          <span id="neuralMode" class="sec-meta mono"></span>
+        </div>
+        <div class="sec-body">
+          <p id="neuralStatus" class="mono neural-path"></p>
+          <p id="neuralCalibration"></p>
+          <div class="timing-grid mono">
+            <div><span>Budget</span><b id="neuralBudget"></b></div>
+            <div><span>P50</span><b id="neuralP50"></b></div>
+            <div><span>P95</span><b id="neuralP95"></b></div>
+            <div><span>P99</span><b id="neuralP99"></b></div>
+            <div><span>Timeouts</span><b id="neuralTimeouts"></b></div>
+            <div><span>Consecutive failures</span><b id="neuralFailures"></b></div>
+            <div><span>Reconnects</span><b id="neuralReconnects"></b></div>
+            <div><span>Restarts</span><b id="neuralRestarts"></b></div>
+            <div><span>Last neural output</span><b id="neuralLast"></b></div>
+          </div>
+          <details>
+            <summary>Resolved model files</summary>
+            <p class="neural-path mono"><span id="neuralWeights"></span><br>
+              <span id="neuralConfig"></span><br><span id="neuralManifest"></span></p>
+          </details>
+        </div>
+      </section>
+
       <section class="rail-sec">
         <div class="sec-hdr">
           <h2>Multi-fidelity &amp; recorder</h2>

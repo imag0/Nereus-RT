@@ -43,6 +43,20 @@ bool drop_excess_privileges();
 uint32_t current_pid();
 double process_rss_mb();
 
+#ifdef NEREUS_PLATFORM_WINDOWS
+// The narrow CRT arguments may already have lost characters on legacy code pages.
+class Utf8Arguments {
+public:
+    Utf8Arguments(int& argc, char**& argv);
+
+private:
+    std::vector<std::string> strings_;
+    std::vector<char*> pointers_;
+};
+
+enum class IpcResult { OK, DISCONNECTED, TIMEOUT, INVALID_FRAME };
+#endif
+
 /** Emit diagnostic trace/slog event (QNX slogger2 / TraceEvent, stderr fallback on host). */
 void log_rt_event(const char* component, int severity, const char* msg);
 
@@ -73,6 +87,11 @@ public:
         const void* payload,
         size_t payload_bytes
     );
+
+#ifdef NEREUS_PLATFORM_WINDOWS
+    bool reply_before(int64_t reply_handle, const ipc::WireHeader& hdr, const void* payload,
+                      size_t payload_bytes, uint64_t deadline_ns);
+#endif
 
 private:
     struct Impl;
@@ -106,9 +125,16 @@ public:
 
     bool send_pulse_code(int8_t code, int32_t value);
 
+#ifdef NEREUS_PLATFORM_WINDOWS
+    IpcResult last_result() const { return last_result_; }
+#endif
+
 private:
     struct Impl;
     Impl* impl_ = nullptr;
+#ifdef NEREUS_PLATFORM_WINDOWS
+    IpcResult last_result_ = IpcResult::DISCONNECTED;
+#endif
 };
 
 /** Cross-process Shared Memory Region (shm_open+mmap on QNX/Linux, CreateFileMapping on Windows). */
@@ -137,6 +163,10 @@ struct ChildProcessHandle {
     uint32_t pid = 0;
     int64_t os_handle = -1;
     bool running = false;
+#ifdef NEREUS_PLATFORM_WINDOWS
+    uint32_t exit_code = 0;
+    uint32_t launch_error = 0;
+#endif
 };
 
 bool spawn_service_process(

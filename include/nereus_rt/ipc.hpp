@@ -7,6 +7,9 @@
 
 #include "nereus_rt/inference.hpp"
 #include "nereus_rt/types.hpp"
+#ifdef NEREUS_PLATFORM_WINDOWS
+#include "nereus_rt/neural_status.hpp"
+#endif
 
 #include <bit>
 #include <cstdint>
@@ -15,7 +18,11 @@ namespace nereus_rt::ipc {
 
 inline constexpr uint32_t kWireMagic = 0x4E525431u;  // "NRT1"
 inline constexpr uint32_t kShmMagic = 0x4E525348u;   // "NRSH"
+#ifdef NEREUS_PLATFORM_WINDOWS
+inline constexpr uint32_t kShmVersion = 8;
+#else
 inline constexpr uint32_t kShmVersion = 7;
+#endif
 
 enum class MsgType : uint16_t {
     PING = 1,
@@ -64,6 +71,9 @@ struct HeartbeatPayload {
 
 struct NeuralInferRequest {
     uint64_t seq = 0;
+#ifdef NEREUS_PLATFORM_WINDOWS
+    uint64_t deadline_ns = 0;  // Absolute QPC deadline on the same host.
+#endif
     uint8_t fast_single_seed = 0;
     NeuralInputWindow window;
 };
@@ -159,12 +169,13 @@ struct ResourceStatus {
 
 // Every shared access in this compact, single-publisher diagnostic slot is
 // atomic. A reader accepts only a complete even generation.
-struct ResourceStatusSlot {
-    using Words = std::array<uint64_t, 7>;
-    static_assert(sizeof(ResourceStatus) == sizeof(Words));
+template <typename Snapshot>
+struct AtomicStatusSlot {
+    using Words = std::array<uint64_t, sizeof(Snapshot) / sizeof(uint64_t)>;
+    static_assert(sizeof(Snapshot) == sizeof(Words));
     static_assert(__atomic_always_lock_free(sizeof(uint64_t), nullptr));
 
-    void publish(const ResourceStatus& status) {
+    void publish(const Snapshot& status) {
         const uint64_t writing = __atomic_load_n(&generation, __ATOMIC_SEQ_CST) | 1ULL;
         __atomic_store_n(&generation, writing, __ATOMIC_SEQ_CST);
         const auto data = std::bit_cast<Words>(status);
@@ -172,14 +183,14 @@ struct ResourceStatusSlot {
         __atomic_store_n(&generation, writing + 1, __ATOMIC_SEQ_CST);
     }
 
-    bool read(ResourceStatus& status) const {
+    bool read(Snapshot& status) const {
         for (int attempt = 0; attempt < 4; ++attempt) {
             const uint64_t before = __atomic_load_n(&generation, __ATOMIC_SEQ_CST);
             if (before == 0 || (before & 1ULL)) continue;
             Words data{};
             for (size_t i = 0; i < words.size(); ++i) data[i] = __atomic_load_n(&words[i], __ATOMIC_SEQ_CST);
             if (__atomic_load_n(&generation, __ATOMIC_SEQ_CST) == before) {
-                status = std::bit_cast<ResourceStatus>(data);
+                status = std::bit_cast<Snapshot>(data);
                 return true;
             }
         }
@@ -190,6 +201,7 @@ private:
     uint64_t generation = 0;
     Words words{};
 };
+using ResourceStatusSlot = AtomicStatusSlot<ResourceStatus>;
 
 struct SharedTelemetryState {
     uint32_t magic = kShmMagic;
@@ -208,6 +220,13 @@ struct SharedTelemetryState {
     CandidateManoeuvrePlan latest_avoidance_plan;
     HeartbeatPayload heartbeats[6];
     ResourceStatusSlot resource_status;
+#ifdef NEREUS_PLATFORM_WINDOWS
+    // Independent publishers (supervisor, neural worker, predictor) never share a slot.
+    uint64_t neural_process = 0;
+    uint64_t neural_model = 0;
+    AtomicStatusSlot<NeuralMetrics> neural_metrics;
+    AtomicStatusSlot<NeuralServiceTiming> neural_service_timing;
+#endif
 };
 
 // Each slot has a single publisher. A replacement publisher can complete the

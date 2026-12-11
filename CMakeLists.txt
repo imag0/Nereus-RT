@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(NEREUS_RT VERSION 1.1.0 LANGUAGES CXX)
+project(NEREUS_RT VERSION 1.1.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -17,7 +17,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     add_compile_definitions(NEREUS_PLATFORM_QNX=1 _QNX_SOURCE=1)
 elseif(WIN32)
     set(NEREUS_PLATFORM_TAG "windows")
-    set(NEREUS_PLATFORM_LIBS ws2_32 psapi)
+    set(NEREUS_PLATFORM_LIBS ws2_32 psapi shell32 bcrypt)
     add_compile_definitions(NEREUS_PLATFORM_WINDOWS=1 NOMINMAX=1 WIN32_LEAN_AND_MEAN=1)
     if(MINGW)
         add_link_options(-static-libgcc -static-libstdc++ -static)
@@ -80,6 +80,7 @@ elseif(WIN32)
         platform/windows/win_ipc.cpp
         platform/windows/win_clock_sched.cpp
         platform/windows/win_process_mgr.cpp
+        platform/windows/win_model_assets.cpp
     )
 else()
     add_library(nereus_rt_platform STATIC
@@ -114,6 +115,10 @@ foreach(svc ${NEREUS_SERVICES})
     endif()
     target_link_libraries(${svc} PRIVATE nereus_rt_platform nereus_rt_core ${NEREUS_PLATFORM_LIBS})
 endforeach()
+
+if(WIN32 AND NEREUS_RT_BUILD_VALIDATION)
+    target_compile_definitions(nereus_neural PRIVATE NEREUS_RT_NEURAL_TEST_DELAYS=1)
+endif()
 
 # Standalone CLI / single-process & parity / demo runner
 add_executable(nereus_rt_cli src/services/nereus_rt_cli.cpp)
@@ -182,6 +187,15 @@ if(NEREUS_RT_BUILD_TESTS)
             add_test(NAME validation_qnx_lifecycle COMMAND nereus_validation_qnx_lifecycle 100)
         else()
             add_test(NAME validation_host_ipc_timeout COMMAND nereus_validation_ipc)
+            if(WIN32)
+                find_package(Python3 COMPONENTS Interpreter QUIET)
+                if(Python3_Interpreter_FOUND)
+                    add_test(NAME validation_windows_neural_reliability
+                        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/validation/windows_neural_reliability.py"
+                            --build "$<TARGET_FILE_DIR:nereus_supervisor>" --out "${CMAKE_BINARY_DIR}/neural-reliability")
+                    set_tests_properties(validation_windows_neural_reliability PROPERTIES RUN_SERIAL TRUE TIMEOUT 180)
+                endif()
+            endif()
         endif()
     endif()
 endif()

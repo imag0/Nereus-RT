@@ -1,4 +1,5 @@
 #include "nereus_rt/supervisor_gateway.hpp"
+#include "nereus_rt/paths.hpp"
 #include "nereus_rt/colreg.hpp"
 #include "nereus_rt/dynamics.hpp"
 #include "nereus_rt/json.hpp"
@@ -192,7 +193,7 @@ const char* encounter_str(EncounterType e) {
 }
 
 std::string read_static_file(const std::string& path) {
-    std::ifstream ifs(path, std::ios::binary);
+    std::ifstream ifs(utf8_path(path), std::ios::binary);
     if (!ifs) return "";
     std::ostringstream ss;
     ss << ifs.rdbuf();
@@ -383,6 +384,9 @@ std::string SupervisorContext::build_state_json() {
     root["simulated_vessel_count"] = json::Value(sim_cnt);
     root["tracked_vessel_count"] = json::Value(trk_cnt);
     root["collision_evaluated_count"] = json::Value(rsk.target_count);
+#ifdef NEREUS_PLATFORM_WINDOWS
+    root["collision_prediction_seq"] = json::Value(rsk.prediction_seq);
+#endif
     root["mmg_active_count"] = json::Value(mmg_cnt);
     root["neural_active_count"] = json::Value(pred.neural_active_count);
     root["swarm_active_count"] = json::Value(swm_cnt);
@@ -920,9 +924,13 @@ std::string SupervisorContext::build_state_json() {
     root["encounter_overview"] = json::Value(std::move(eov));
 
     // Process topology & distinct recovery latency breakdown
+    std::array<SupervisedProcessInfo, 5> topology{};
+    {
+        std::lock_guard lock(topology_mu);
+        std::copy(std::begin(procs), std::end(procs), topology.begin());
+    }
     json::Array parr;
-    for (int i = 0; i < 5; ++i) {
-        const auto& p = procs[i];
+    for (const auto& p : topology) {
         int sid = static_cast<int>(p.id);
         const auto& hb = s->heartbeats[sid];
         json::Object po;
@@ -933,6 +941,10 @@ std::string SupervisorContext::build_state_json() {
         po["valid_output_restored"] = json::Value(p.valid_output_restored);
         po["rt_priority"] = json::Value(p.rt_priority);
         po["restarts"] = json::Value(p.restart_count);
+#ifdef NEREUS_PLATFORM_WINDOWS
+        po["exit_code"] = json::Value(p.handle.exit_code);
+        po["launch_error"] = json::Value(p.handle.launch_error);
+#endif
         po["last_spawn_ms"] = json::Value(p.last_spawn_ms);
         po["last_ready_ms"] = json::Value(p.last_ready_ms);
         po["last_recovery_ms"] = json::Value(p.last_recovery_ms);
@@ -942,6 +954,44 @@ std::string SupervisorContext::build_state_json() {
         parr.push_back(json::Value(std::move(po)));
     }
     root["processes"] = json::Value(std::move(parr));
+#ifdef NEREUS_PLATFORM_WINDOWS
+    const auto service = ipc::neural_service_status(s->neural_process, s->neural_model);
+    ipc::NeuralMetrics metrics;
+    s->neural_metrics.read(metrics);
+    ipc::NeuralServiceTiming timing;
+    if (!s->neural_service_timing.read(timing) || timing.pid != service.pid) timing = {};
+    json::Object neural;
+    neural["pid"] = json::Value(service.pid);
+    neural["ready"] = json::Value(ipc::neural_ready(service.state));
+    neural["service_state"] = json::Value(ipc::neural_state_name(service.state));
+    neural["reason"] = json::Value(ipc::neural_reason_name(metrics.reason));
+    neural["active_mode"] = json::Value(ipc::neural_mode_name(metrics.mode));
+    neural["last_request_mode"] = json::Value(ipc::neural_mode_name(metrics.last_request_mode));
+    neural["uncertainty_profile"] = json::Value(
+        service.state == ipc::NeuralState::READY_ENSEMBLE && metrics.mode == ipc::NeuralMode::SINGLE
+            ? "SINGLE_SEED_UNVALIDATED_FOR_ENSEMBLE" : ipc::neural_mode_name(metrics.mode));
+    neural["prediction_budget_us"] = json::Value(metrics.budget_us);
+    neural["inference_samples"] = json::Value(timing.samples);
+    neural["inference_p50_us"] = json::Value(timing.p50_us);
+    neural["inference_p95_us"] = json::Value(timing.p95_us);
+    neural["inference_p99_us"] = json::Value(timing.p99_us);
+    neural["ipc_timeouts"] = json::Value(metrics.ipc_timeouts);
+    neural["consecutive_failed_requests"] = json::Value(metrics.failed_requests);
+    neural["reconnections"] = json::Value(metrics.reconnections);
+    neural["watchdog_restarts"] = json::Value(topology[2].restart_count);
+    neural["budget_skips"] = json::Value(metrics.budget_skips);
+    neural["invalid_responses"] = json::Value(metrics.invalid_responses);
+    neural["ensemble_cycles"] = json::Value(metrics.ensemble_cycles);
+    neural["single_cycles"] = json::Value(metrics.single_cycles);
+    neural["physics_cycles"] = json::Value(metrics.physics_cycles);
+    neural["last_success_seq"] = json::Value(metrics.last_success_seq);
+    neural["last_success_age_ms"] = metrics.last_success_ns && now_ns >= metrics.last_success_ns
+        ? json::Value(static_cast<double>(now_ns - metrics.last_success_ns) / 1e6) : json::Value{};
+    neural["config_path"] = json::Value(cfg_file);
+    neural["weights_path"] = json::Value(weights_file);
+    neural["manifest_path"] = json::Value(manifest_file);
+    root["neural_diagnostics"] = json::Value(std::move(neural));
+#endif
     root["predictor_timing"] = timing_to_json(pred.cycle_timing);
 
     // Event timeline

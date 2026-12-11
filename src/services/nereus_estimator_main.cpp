@@ -21,6 +21,9 @@ void on_sig(int) { g_stop.store(true); }
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef NEREUS_PLATFORM_WINDOWS
+    platform::Utf8Arguments utf8_args(argc, argv);
+#endif
     std::signal(SIGINT, on_sig);
     std::signal(SIGTERM, on_sig);
 

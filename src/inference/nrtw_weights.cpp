@@ -1,4 +1,5 @@
 #include "nereus_rt/inference.hpp"
+#include "nereus_rt/paths.hpp"
 
 #include <cstring>
 #include <fstream>
@@ -16,7 +17,7 @@ bool read_le(std::ifstream& ifs, T& out) {
 }  // namespace
 
 bool NrtwWeights::load_from_file(const std::string& path) {
-    std::ifstream ifs(path, std::ios::binary);
+    std::ifstream ifs(utf8_path(path), std::ios::binary);
     if (!ifs) return false;
 
     char magic[8]{};

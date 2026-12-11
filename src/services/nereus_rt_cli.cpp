@@ -17,6 +17,9 @@
 using namespace nereus_rt;
 
 int main(int argc, char** argv) {
+#ifdef NEREUS_PLATFORM_WINDOWS
+    platform::Utf8Arguments utf8_args(argc, argv);
+#endif
     std::string cfg_path = "models/griffith_runtime_config.json";
     std::string weights_path = "models/nereus_griffith.nrtw";
     int steps = 100;
