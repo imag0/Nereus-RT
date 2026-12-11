@@ -737,7 +737,7 @@ struct FaultControlState {
     NavOperatingMode nav_mode = NavOperatingMode::ROUTE_FOLLOWING;
     TrafficBehaviorPreset traffic_behavior = TrafficBehaviorPreset::INDEPENDENT_COMMERCIAL;
     SearchProfile helmfish_profile = SearchProfile::AUTO;
-    uint8_t helmfish_eco_enabled = 0;
+    uint8_t helmfish_eco_enabled = 1;
     uint32_t target_vessel_count = 6;
     uint32_t reset_epoch = 1;
     uint32_t route_edit_seq = 1;

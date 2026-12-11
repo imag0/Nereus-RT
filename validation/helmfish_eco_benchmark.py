@@ -268,10 +268,10 @@ def run_case(args, key, arm, rep):
             check_startup(initial)
             processes = Processes(initial)
             cores = processes.contend() if stress else []
+            api(base, action="helmfish_eco", enabled=arm == "eco")
             api(base, action="encounter_director", enabled=False)
             api(base, action="world_seed", seed=SEED)
             api(base, action="set_scenario", scenario=scenario)
-            api(base, action="helmfish_eco", enabled=arm == "eco")
             try:
                 api(base, action="helmfish_profile", profile="invalid-fixture")
                 raise RuntimeError("unknown strategic profile was accepted")
@@ -318,8 +318,8 @@ def run_case(args, key, arm, rep):
 def check_startup(state):
     work = state["helmfish"]
     if (state["fault_controls"]["nav_mode"] != "EXPERIMENTAL_AVOIDANCE"
-            or work["requested_profile"] != "AUTO" or work["eco_requested"]):
-        raise RuntimeError("expected Strategic avoidance with AUTO and ECO off at startup")
+            or work["requested_profile"] != "AUTO" or not work["eco_requested"]):
+        raise RuntimeError("expected Strategic avoidance with AUTO and ECO enabled")
 
 
 def probe_profiles(base):
@@ -327,7 +327,6 @@ def probe_profiles(base):
     check_startup(initial)
     api(base, action="encounter_director", enabled=False)
     api(base, action="set_scenario", scenario="open_sea")
-    api(base, action="helmfish_eco", enabled=True)
     evidence = {"platform": initial["runtime_platform"], "genuine_qnx": initial["genuine_qnx"],
                 "startup": sample(initial, 0), "profiles": {}}
     for selected, resolved in (("auto", "NORMAL"), ("normal", "NORMAL"), ("deep", "DEEP"),
@@ -358,7 +357,11 @@ def probe_profiles(base):
     disabled = wait_until(base, lambda s: s["nav_mode"] == "ROUTE_FOLLOWING"
                           and s["helmfish"]["effective_profile"] == "DISABLED"
                           and not s["experimental_plan"]["enabled"] and s["collision_evaluated_count"] == 6)
-    evidence.update(eco_off=sample(off, 0), planner_disabled=sample(disabled, 0))
+    api(base, action="reset_all")
+    reset = wait_until(base, lambda s: s["nav_mode"] == "EXPERIMENTAL_AVOIDANCE"
+                       and s["helmfish"]["effective_profile"] != "WAITING")
+    check_startup(reset)
+    evidence.update(eco_off=sample(off, 0), planner_disabled=sample(disabled, 0), reset=sample(reset, 0))
     return evidence
 
 
@@ -386,8 +389,7 @@ def main():
         initial = wait_until(args.probe, lambda s: s["helmfish"]["searches_executed"] > 0)
         check_startup(initial)
         for action in ({"action":"encounter_director","enabled":False},
-                       {"action":"set_scenario","scenario":"open_sea"},
-                       {"action":"helmfish_eco","enabled":True}):
+                       {"action":"set_scenario","scenario":"open_sea"}):
             api(args.probe, **action)
         activated = time.perf_counter()
         active = wait_until(args.probe, lambda s: s["helmfish"]["eco_active"])
@@ -411,7 +413,7 @@ def main():
                    ("fallback", fallback), ("disabled", disabled))}
         result["platform"] = active["runtime_platform"]
         result["genuine_qnx"] = active["genuine_qnx"]
-        result["sampled_activation_upper_ms_from_eco_ack"] = activation_ms
+        result["sampled_activation_upper_ms_from_scenario_ack"] = activation_ms
         result["sampled_override_upper_ms"] = upper_ms
         args.out.write_text(json.dumps(result, indent=2))
         print(result["platform"], f"override observed within {upper_ms:.1f} ms", flush=True)

@@ -113,7 +113,8 @@ int main(int argc, char** argv) {
     NRT_CHECK(std::abs(pred_snap->own_est.state9[8]) < 5.0e5);
     NRT_CHECK(std::abs(pred_snap->own_est.state9[5]) < 0.025);
     NRT_CHECK(pred_snap->nav_mode == NavOperatingMode::EXPERIMENTAL_AVOIDANCE);
-    NRT_CHECK(shm.ptr()->fault_ctrl.helmfish_eco_enabled == 0);
+    NRT_CHECK(shm.ptr()->fault_ctrl.helmfish_eco_enabled == 1);
+    NRT_CHECK(shm.ptr()->fault_ctrl.helmfish_profile == SearchProfile::AUTO);
     HelmfishWorkStatus startup_work;
     NRT_CHECK(shm.ptr()->helmfish_work.read(startup_work));
     NRT_CHECK(startup_work.enabled == 1 && startup_work.searches_executed > 0 && startup_work.active == 0);
